@@ -1,5 +1,6 @@
 import CoreGraphics
 import Darwin
+import Foundation
 
 var failures: [String] = []
 func expect(_ condition: Bool, _ message: String) {
@@ -45,11 +46,44 @@ func test_diagnostics_render() {
     expect(!s.localizedCaseInsensitiveContains("api"), "diagnostics no secrets")
 }
 
+func test_reenable_when_tap_disabled() {
+    let action: HotkeyRecoveryAction = HotkeyRecoveryPolicy().action(
+        tapEnabled: false, disabledEvents: [], now: Date())
+    expect(action == .reenable, "reenable when tap disabled")
+}
+
+func test_recreate_after_three_recent_disables() {
+    let now = Date()
+    let events = [now, now.addingTimeInterval(-10), now.addingTimeInterval(-20)]
+    let action: HotkeyRecoveryAction = HotkeyRecoveryPolicy().action(
+        tapEnabled: true, disabledEvents: events, now: now)
+    expect(action == .recreate, "recreate after three recent disables")
+}
+
+func test_old_disables_do_not_trigger_recreate() {
+    let now = Date()
+    let events = [now.addingTimeInterval(-121), now.addingTimeInterval(-122),
+                  now.addingTimeInterval(-123)]
+    let action: HotkeyRecoveryAction = HotkeyRecoveryPolicy().action(
+        tapEnabled: true, disabledEvents: events, now: now)
+    expect(action == .none, "old disables do not trigger recreate")
+}
+
+func test_no_action_when_healthy() {
+    let action: HotkeyRecoveryAction = HotkeyRecoveryPolicy().action(
+        tapEnabled: true, disabledEvents: [], now: Date())
+    expect(action == .none, "no action when healthy")
+}
+
 test_press_when_modifiers_and_key_held()
 test_release_uses_modifiers_captured_at_press()
 test_repeated_key_down_does_not_press_twice()
 test_missing_required_key_does_not_press()
 test_diagnostics_render()
+test_reenable_when_tap_disabled()
+test_recreate_after_three_recent_disables()
+test_old_disables_do_not_trigger_recreate()
+test_no_action_when_healthy()
 
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
