@@ -29,6 +29,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
     private var hotkeyCaptureTimer: Timer?
     private var hotkeyEscapeMonitor: Any?
     private var capturedHotkeyFlags: NSEvent.ModifierFlags = []
+    private var capturedHotkeyKeyCode: Int = -1
     private var isCapturingHotkey = false
     private let onHotkeyCaptureChanged: (Bool) -> Void
 
@@ -624,6 +625,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
         isCapturingHotkey = true
         capturedHotkeyFlags = []
+        capturedHotkeyKeyCode = -1
         hotkeyField.stringValue = "Нажмите… (без ⌥)"
         hotkeyField.textColor = .systemOrange
         hotkeyChangeButton.title = "Отмена"
@@ -662,19 +664,48 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         if cgFlags.contains(.maskControl) { flags.insert(.control) }
         // Option и Shift не захватываем: ⌥ — Apple Translation, ⇧ — список дел.
 
-        if !flags.isEmpty {
+        // Обычная клавиша (буква, цифра, F-клавиша) читается так же — по уровню.
+        let pressedKey = Self.pressedCaptureKeyCode()
+
+        if !flags.isEmpty && hotkeyFlagCount(flags) >= hotkeyFlagCount(capturedHotkeyFlags) {
             // При последовательном отпускании сохраняем максимальный набор,
             // а не последнюю оставшуюся клавишу.
-            if hotkeyFlagCount(flags) >= hotkeyFlagCount(capturedHotkeyFlags) {
-                capturedHotkeyFlags = flags
-                hotkeyField.stringValue = displayName(for: flags)
-            }
-            return
+            capturedHotkeyFlags = flags
+        }
+        if pressedKey >= 0 {
+            capturedHotkeyKeyCode = pressedKey
         }
 
-        if !capturedHotkeyFlags.isEmpty {
+        if !capturedHotkeyFlags.isEmpty || capturedHotkeyKeyCode >= 0 {
+            var parts: [String] = []
+            if !capturedHotkeyFlags.isEmpty {
+                parts.append(displayName(for: capturedHotkeyFlags))
+            }
+            if capturedHotkeyKeyCode >= 0 {
+                parts.append(HotkeyKeyNames.label(for: capturedHotkeyKeyCode))
+            }
+            hotkeyField.stringValue = parts.joined(separator: " + ")
+        }
+
+        // Захват закончен, когда отпущено всё — и модификаторы, и клавиша.
+        let nothingHeld = flags.isEmpty && pressedKey < 0
+        if nothingHeld && (!capturedHotkeyFlags.isEmpty || capturedHotkeyKeyCode >= 0) {
             stopHotkeyCapture(apply: true)
         }
+    }
+
+    /// Модификаторы, Escape и прочие служебные клавиши в сочетание не попадают.
+    private static let captureExcludedKeyCodes: Set<Int> = [
+        53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 179,
+    ]
+
+    private static func pressedCaptureKeyCode() -> Int {
+        for code in 0...127 where !captureExcludedKeyCodes.contains(code) {
+            if CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(code)) {
+                return code
+            }
+        }
+        return -1
     }
 
     private func stopHotkeyCapture(apply: Bool) {
@@ -687,14 +718,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         }
         hotkeyEscapeMonitor = nil
 
-        if apply, !capturedHotkeyFlags.isEmpty {
-            settings.hotkeyRequiresCommand = capturedHotkeyFlags.contains(.command)
-            settings.hotkeyRequiresControl = capturedHotkeyFlags.contains(.control)
-            settings.hotkeyRequiresOption = capturedHotkeyFlags.contains(.option)
-            settings.hotkeyRequiresShift = capturedHotkeyFlags.contains(.shift)
+        if apply, !capturedHotkeyFlags.isEmpty || capturedHotkeyKeyCode >= 0 {
+            var flags = capturedHotkeyFlags
+            // Сочетание из одной клавиши без модификатора перехватывало бы всю печать.
+            if flags.isEmpty { flags.insert(.command) }
+            settings.hotkeyRequiresCommand = flags.contains(.command)
+            settings.hotkeyRequiresControl = flags.contains(.control)
+            settings.hotkeyRequiresOption = flags.contains(.option)
+            settings.hotkeyRequiresShift = flags.contains(.shift)
+            settings.hotkeyKeyCode = capturedHotkeyKeyCode
         }
 
         capturedHotkeyFlags = []
+        capturedHotkeyKeyCode = -1
         isCapturingHotkey = false
         hotkeyResetButton.isEnabled = true
         updateHotkeyDisplay()

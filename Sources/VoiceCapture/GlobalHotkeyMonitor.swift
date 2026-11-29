@@ -130,6 +130,11 @@ final class GlobalHotkeyMonitor {
         if settings.hotkeyRequiresControl && !flags.contains(.maskControl) { return false }
         if settings.hotkeyRequiresOption && !flags.contains(.maskAlternate) { return false }
         if settings.hotkeyRequiresShift && !flags.contains(.maskShift) { return false }
+        // Дополнительная клавиша (например E для ⌘E) должна быть зажата вместе с модификаторами.
+        if settings.hotkeyKeyCode >= 0 {
+            let key = CGKeyCode(settings.hotkeyKeyCode)
+            if !CGEventSource.keyState(.combinedSessionState, key: key) { return false }
+        }
         return true
     }
 }
