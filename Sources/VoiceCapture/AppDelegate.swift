@@ -253,6 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         checkUpdates.target = self
         menu.addItem(checkUpdates)
         menu.addItem(.separator())
+        let copyDiagnosticsItem = NSMenuItem(
+            title: "Скопировать диагностику", action: #selector(copyDiagnostics), keyEquivalent: "")
+        copyDiagnosticsItem.target = self
+        menu.addItem(copyDiagnosticsItem)
         menu.addItem(
             NSMenuItem(title: "Перезапустить", action: #selector(restart), keyEquivalent: "r"))
         menu.addItem(NSMenuItem(title: "Выход", action: #selector(quit), keyEquivalent: "q"))
@@ -934,6 +938,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showUpdate() {
         MainActor.assumeIsolated { Updater.shared.showAvailable() }
+    }
+
+    @objc func copyDiagnostics() {
+        let version =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "3.6.0"
+        let bundleID = Bundle.main.bundleIdentifier ?? "unknown"
+        let macOS = ProcessInfo.processInfo.operatingSystemVersionString
+        let axTrusted = AXIsProcessTrusted()
+        let micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        let inputDevice = AudioRecorder.defaultInputDeviceName() ?? "none"
+        let lastRecognition = history.entries.first?.date.ISO8601Format()
+
+        let report = DiagnosticReport.render(
+            version: version,
+            bundleID: bundleID,
+            macOS: macOS,
+            axTrusted: axTrusted,
+            micGranted: micGranted,
+            inputDevice: inputDevice,
+            hotkey: settings.hotkeyDisplayName,
+            monitor: hotkeys.diagnosticSummary,
+            backend: String(describing: settings.backend),
+            historyCount: history.totalCount,
+            lastRecognition: lastRecognition)
+        clipboard.copy(report)
+        statusUI.show(.done("Диагностика скопирована"))
     }
 
     @objc private func restart() {

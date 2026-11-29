@@ -12,6 +12,46 @@ private func config(keyCode: Int = 14) -> HotkeyConfiguration {
                         requiresControl: false, requiresOption: false, requiresShift: false)
 }
 
+func test_report_contains_key_fields() {
+    let report = DiagnosticReport.render(
+        version: "3.9.1",
+        bundleID: "com.ivol.voicecapture",
+        macOS: "15.0",
+        axTrusted: true,
+        micGranted: false,
+        inputDevice: "MacBook Pro Microphone",
+        hotkey: "⌘E",
+        monitor: "mode=tap tap=true gen=1 recovery=0",
+        backend: "fluidAudio",
+        historyCount: 69,
+        lastRecognition: nil
+    )
+    expect(report.contains("VoiceCapture 3.9.1"), "report contains version")
+    expect(report.contains("hotkey=⌘E"), "report contains hotkey")
+    expect(report.contains("history=69"), "report contains history count")
+    expect(report.contains("ax=yes") && report.contains("mic=no"), "report formats booleans as yes/no")
+    expect(report.contains("last=none"), "report formats nil lastRecognition as last=none")
+}
+
+func test_report_has_no_secret_material() {
+    let report = DiagnosticReport.render(
+        version: "3.9.1",
+        bundleID: "com.ivol.voicecapture",
+        macOS: "15.0",
+        axTrusted: true,
+        micGranted: true,
+        inputDevice: "Built-in",
+        hotkey: "⌘E",
+        monitor: "mode=tap tap=true gen=1 recovery=0",
+        backend: "fluidAudio",
+        historyCount: 0,
+        lastRecognition: "2026-11-29T21:00:00Z"
+    )
+    expect(!report.localizedCaseInsensitiveContains("api"), "report has no api")
+    expect(!report.contains("oc_sk_"), "report has no oc_sk_")
+    expect(!report.contains("sk-"), "report has no sk-")
+}
+
 func test_press_when_modifiers_and_key_held() {
     var sm = HotkeyStateMachine(configuration: config())
     expect(sm.reduce(HotkeySnapshot(flags: .maskCommand, keyHeld: true))
@@ -98,6 +138,8 @@ test_recreate_after_three_recent_disables_when_tap_disabled()
 test_old_disables_do_not_trigger_recreate()
 test_no_action_when_healthy()
 test_log_subsystem()
+test_report_contains_key_fields()
+test_report_has_no_secret_material()
 
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
