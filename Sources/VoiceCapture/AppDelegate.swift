@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isProcessing = false
     /// Фиксируется при отпускании основного хоткея: Option должен был удерживаться до конца.
     private var translateCurrentResult = false
+    private var recordingStartedAt: Date?
+    private var lastRecordingDuration: TimeInterval = 0
     private let workQueue = DispatchQueue(label: "voicecapture.work", qos: .userInitiated)
     private let prewarmQueue = DispatchQueue(label: "voicecapture.prewarm", qos: .utility)
     // Параллельная очередь для гонки (Local + Groq одновременно на разных потоках).
@@ -319,6 +321,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 beginFluidLiveSession()
             }
             statusUI.show(.recording)
+            recordingStartedAt = Date()
+            lastRecordingDuration = 0
         } else {
             if useFluidAudio {
                 endFluidLiveSession()
@@ -332,6 +336,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         translateCurrentResult = shouldTranslate
         addCurrentResultAsTodo = asTodo
         let samples = recorder.stop()
+        lastRecordingDuration = recordingStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+        recordingStartedAt = nil
         endFluidLiveSession()
 
         guard samples.count > 1600 else {  // < 0.1с — игнор
@@ -766,9 +772,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         history.add(text: text, source: source ?? "")
         statusUI.show(.done(text))
         if settings.autoPaste {
-            // Ждём, пока пользователь реально отпустит все модификаторы хоткея,
-            // иначе Cmd+V «смешается» с залипшими клавишами и вставка не сработает.
-            waitForModifiersReleasedThenPaste()
+            let duration = lastRecordingDuration
+            if LongRecordingPrompt.shouldConfirm(seconds: duration) {
+                DispatchQueue.main.async { [weak self] in
+                    let alert = NSAlert()
+                    alert.messageText = "Вставить длинный текст?"
+                    alert.informativeText = "Запись длилась \(Int(duration)) с. Текст уже в буфере и истории."
+                    alert.addButton(withTitle: "Вставить")
+                    alert.addButton(withTitle: "Не вставлять")
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        self?.waitForModifiersReleasedThenPaste()
+                    }
+                }
+            } else {
+                waitForModifiersReleasedThenPaste()
+            }
         }
     }
 

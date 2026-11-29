@@ -148,6 +148,14 @@ func test_history_menu_picks_newest_entry() {
 }
 
 test_history_menu_picks_newest_entry()
+func test_long_recording_prompt_threshold() {
+    expect(!LongRecordingPrompt.shouldConfirm(seconds: 30.0), "30s no confirm")
+    expect(LongRecordingPrompt.shouldConfirm(seconds: 30.1), "30.1s confirm")
+    expect(!LongRecordingPrompt.shouldConfirm(seconds: 10.0), "10s no confirm")
+}
+
+test_long_recording_prompt_threshold()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
