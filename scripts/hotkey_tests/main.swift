@@ -1,0 +1,60 @@
+import CoreGraphics
+import Darwin
+
+var failures: [String] = []
+func expect(_ condition: Bool, _ message: String) {
+    if !condition { failures.append(message) }
+}
+
+private func config(keyCode: Int = 14) -> HotkeyConfiguration {
+    HotkeyConfiguration(keyCode: keyCode, requiresCommand: true,
+                        requiresControl: false, requiresOption: false, requiresShift: false)
+}
+
+func test_press_when_modifiers_and_key_held() {
+    var sm = HotkeyStateMachine(configuration: config())
+    expect(sm.reduce(HotkeySnapshot(flags: .maskCommand, keyHeld: true))
+            == [.press(translationModifier: false, todoModifier: false)], "press")
+}
+
+func test_release_uses_modifiers_captured_at_press() {
+    var sm = HotkeyStateMachine(configuration: config())
+    _ = sm.reduce(HotkeySnapshot(flags: [.maskCommand, .maskAlternate], keyHeld: true))
+    expect(sm.reduce(HotkeySnapshot(flags: [], keyHeld: false))
+            == [.release(shouldTranslate: true, asTodo: false),
+                .translationChanged(false), .todoChanged(false)], "release modifiers")
+}
+
+func test_repeated_key_down_does_not_press_twice() {
+    var sm = HotkeyStateMachine(configuration: config())
+    _ = sm.reduce(HotkeySnapshot(flags: .maskCommand, keyHeld: true))
+    expect(sm.reduce(HotkeySnapshot(flags: .maskCommand, keyHeld: true)).isEmpty, "no double press")
+}
+
+func test_missing_required_key_does_not_press() {
+    var sm = HotkeyStateMachine(configuration: config())
+    expect(sm.reduce(HotkeySnapshot(flags: .maskCommand, keyHeld: false)).isEmpty, "key required")
+}
+
+func test_diagnostics_render() {
+    let d = HotkeyMonitorDiagnostics(mode: .polling, tapEnabled: false,
+                                     generation: 2, recoveryCount: 1,
+                                     lastError: "tap unavailable")
+    let s = d.render()
+    expect(s.contains("mode=polling") && s.contains("recovery=1"), "diagnostics fields")
+    expect(!s.localizedCaseInsensitiveContains("api"), "diagnostics no secrets")
+}
+
+test_press_when_modifiers_and_key_held()
+test_release_uses_modifiers_captured_at_press()
+test_repeated_key_down_does_not_press_twice()
+test_missing_required_key_does_not_press()
+test_diagnostics_render()
+
+if failures.isEmpty {
+    print("HOTKEY TESTS: PASS")
+} else {
+    failures.forEach { print("FAIL: \($0)") }
+    print("HOTKEY TESTS: \(failures.count) FAILED")
+    exit(1)
+}
