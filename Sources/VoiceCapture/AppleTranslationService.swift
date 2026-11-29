@@ -174,6 +174,16 @@ final class AppleTranslationService {
 
 // MARK: - SwiftUI Translation bridge (macOS 15+)
 
+/// Хранит конфигурацию перевода без `@State`: макрос `State` живёт в
+/// SwiftUIMacros-плагине, которого нет в toolchain Command Line Tools,
+/// поэтому проект должен собираться и без него.
+@available(macOS 15.0, *)
+@MainActor
+private final class TranslationConfigBox {
+    var configuration: TranslationSession.Configuration?
+    static let shared = TranslationConfigBox()
+}
+
 @available(macOS 15.0, *)
 @MainActor
 private final class AppleTranslationBridgeModel: ObservableObject {
@@ -226,7 +236,7 @@ private final class AppleTranslationBridgeModel: ObservableObject {
 @available(macOS 15.0, *)
 private struct AppleTranslationBridgeView: View {
     @ObservedObject private var model = AppleTranslationBridgeModel.shared
-    @State private var configuration: TranslationSession.Configuration?
+    private let configBox = TranslationConfigBox.shared
 
     var body: some View {
         content
@@ -235,16 +245,16 @@ private struct AppleTranslationBridgeView: View {
                 let source = Locale.Language(identifier: "ru")
                 let target = Locale.Language(identifier: request.targetIdentifier)
 
-                if configuration == nil {
-                    configuration = TranslationSession.Configuration(
+                if configBox.configuration == nil {
+                    configBox.configuration = TranslationSession.Configuration(
                         source: source, target: target)
                 } else {
                     // invalidate() заставляет translationTask выдать новую сессию
                     // даже при повторном переводе на тот же язык.
-                    configuration?.invalidate()
+                    configBox.configuration?.invalidate()
                 }
             }
-            .translationTask(configuration) { session in
+            .translationTask(configBox.configuration) { session in
                 guard let request = await MainActor.run(body: { model.current }) else { return }
 
                 do {

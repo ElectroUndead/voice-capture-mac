@@ -143,6 +143,10 @@ struct AppSettings: Codable {
     var hotkeyRequiresOption: Bool = false
     var hotkeyRequiresShift: Bool = false
 
+    /// Дополнительная клавиша сочетания (CGKeyCode), например E вместе с ⌘.
+    /// -1 — сочетание состоит только из модификаторов.
+    var hotkeyKeyCode: Int = -1
+
     /// Человекочитаемое отображение текущего hold-to-talk сочетания.
     var hotkeyDisplayName: String {
         var symbols: [String] = []
@@ -150,6 +154,7 @@ struct AppSettings: Codable {
         if hotkeyRequiresControl { symbols.append("⌃") }
         if hotkeyRequiresOption { symbols.append("⌥") }
         if hotkeyRequiresShift { symbols.append("⇧") }
+        if hotkeyKeyCode >= 0 { symbols.append(HotkeyKeyNames.label(for: hotkeyKeyCode)) }
         return symbols.isEmpty ? "Не назначен" : symbols.joined(separator: " + ")
     }
 
@@ -159,6 +164,7 @@ struct AppSettings: Codable {
         hotkeyRequiresControl = true
         hotkeyRequiresOption = false
         hotkeyRequiresShift = false
+        hotkeyKeyCode = -1
     }
 
     static let appName = "VoiceCapture"
@@ -173,6 +179,7 @@ struct AppSettings: Codable {
         case translationTarget
         case hotkeyRequiresCommand, hotkeyRequiresControl
         case hotkeyRequiresOption, hotkeyRequiresShift
+        case hotkeyKeyCode
     }
 
     init(from decoder: Decoder) throws {
@@ -205,6 +212,8 @@ struct AppSettings: Codable {
         hotkeyRequiresOption = false
         // Shift зарезервирован под режим «в список дел».
         hotkeyRequiresShift = false
+        // Клавиша сочетания (например E для ⌘E). Старые настройки её не содержат.
+        hotkeyKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .hotkeyKeyCode)) ?? d.hotkeyKeyCode
         // Миграция старой комбинации, состоявшей только из Option/Shift.
         if !hotkeyRequiresCommand && !hotkeyRequiresControl {
             hotkeyRequiresCommand = true
