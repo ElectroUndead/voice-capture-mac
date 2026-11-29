@@ -151,6 +151,7 @@ final class GlobalHotkeyMonitor {
         if let source = tapSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
         }
+        if let tap = eventTap { CFMachPortInvalidate(tap) }
         eventTap = nil
         tapSource = nil
         watchdogTimer?.invalidate()
@@ -241,6 +242,7 @@ final class GlobalHotkeyMonitor {
                 if self.tapIsEnabled() {
                     self.lastError = nil
                     VCLog.hotkey.info("event tap re-enabled")
+                    self.apply(self.freshSnapshot(), generation: generation)
                 } else {
                     VCLog.hotkey.error("event tap remained disabled after re-enable; recreating")
                     self.recreateTapOrFallback(failureReason: "event tap re-enable failed")
