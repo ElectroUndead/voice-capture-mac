@@ -166,6 +166,12 @@ func test_error_guidance_is_short_and_actionable() {
 
 test_error_guidance_is_short_and_actionable()
 
+func test_first_run_hint() {
+    expect(FirstRunHint.message(hotkey: "⌘E") == "⌘E: зажмите → говорите → отпустите", "first run hint")
+}
+
+test_first_run_hint()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

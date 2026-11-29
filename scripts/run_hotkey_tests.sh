@@ -10,6 +10,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/HistoryMenuSupport.swift" \
   "$ROOT/Sources/VoiceCapture/ErrorGuidance.swift" \
   "$ROOT/Sources/VoiceCapture/LongRecordingPrompt.swift" \
+  "$ROOT/Sources/VoiceCapture/FirstRunHint.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"
 "$OUT"

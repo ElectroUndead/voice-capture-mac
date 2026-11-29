@@ -75,8 +75,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Проверяем доступ ТИХО (prompt: false), чтобы системное окно не выскакивало каждый запуск.
         // Если доступа нет — покажем свою подсказку один раз.
+        var didShowLaunchHint = false
         if !GlobalHotkeyMonitor.ensureAccessibilityPermission(prompt: false) {
             showAccessibilityHint()
+            didShowLaunchHint = true
+        }
+        if !didShowLaunchHint && !settings.hasShownFirstRunHint {
+            settings.hasShownFirstRunHint = true
+            settings.save()
+            statusUI.show(.done(FirstRunHint.message(hotkey: settings.hotkeyDisplayName)))
         }
 
         // Прогрев модели в фоне, чтобы первое распознавание не ждало загрузки 3 ГБ.

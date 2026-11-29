@@ -122,6 +122,9 @@ struct AppSettings: Codable {
     /// Автоматически вставлять распознанный текст (Cmd+V) после копирования
     var autoPaste: Bool = true
 
+    /// Показывать короткую подсказку при первом запуске.
+    var hasShownFirstRunHint: Bool = false
+
     /// Включает плавающую шайбу и режим добавления задач через ⇧.
     var todoEnabled: Bool = true
 
@@ -176,6 +179,7 @@ struct AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case backend, localModel, language, initialPrompt
         case groqApiKey, groqModel, autoPaste, todoEnabled, localStartDelay, microphoneUID
+        case hasShownFirstRunHint
         case translationTarget
         case hotkeyRequiresCommand, hotkeyRequiresControl
         case hotkeyRequiresOption, hotkeyRequiresShift
@@ -193,6 +197,8 @@ struct AppSettings: Codable {
         groqApiKey = (try? c.decodeIfPresent(String.self, forKey: .groqApiKey)) ?? d.groqApiKey
         groqModel = (try? c.decodeIfPresent(String.self, forKey: .groqModel)) ?? d.groqModel
         autoPaste = (try? c.decodeIfPresent(Bool.self, forKey: .autoPaste)) ?? d.autoPaste
+        hasShownFirstRunHint =
+            (try? c.decodeIfPresent(Bool.self, forKey: .hasShownFirstRunHint)) ?? d.hasShownFirstRunHint
         todoEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .todoEnabled)) ?? d.todoEnabled
         localStartDelay =
             (try? c.decodeIfPresent(Double.self, forKey: .localStartDelay)) ?? d.localStartDelay
