@@ -141,6 +141,13 @@ test_log_subsystem()
 test_report_contains_key_fields()
 test_report_has_no_secret_material()
 
+
+func test_history_menu_picks_newest_entry() {
+    expect(HistoryMenuSupport.lastText(["newest", "older"]) == "newest", "newest history entry")
+    expect(HistoryMenuSupport.lastText([]) == nil, "empty history")
+}
+
+test_history_menu_picks_newest_entry()
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

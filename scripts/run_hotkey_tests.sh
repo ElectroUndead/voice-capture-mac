@@ -7,6 +7,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/HotkeyRecoveryPolicy.swift" \
   "$ROOT/Sources/VoiceCapture/VCLog.swift" \
   "$ROOT/Sources/VoiceCapture/DiagnosticReport.swift" \
+  "$ROOT/Sources/VoiceCapture/HistoryMenuSupport.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"
 "$OUT"

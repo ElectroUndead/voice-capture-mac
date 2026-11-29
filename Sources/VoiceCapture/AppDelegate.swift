@@ -204,6 +204,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(stats)
         menu.addItem(.separator())
 
+        let pasteLast = NSMenuItem(
+            title: "Вставить последнее", action: #selector(pasteLastHistory), keyEquivalent: "")
+        pasteLast.target = self
+        pasteLast.isEnabled = HistoryMenuSupport.lastText(history.entries.map(\.text)) != nil
+        menu.addItem(pasteLast)
+
         // --- История (подменю) ---
         let historyItem = NSMenuItem(title: "История", action: nil, keyEquivalent: "")
         let historySub = NSMenu()
@@ -992,6 +998,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: - История
+
+    @objc private func pasteLastHistory() {
+        guard let text = HistoryMenuSupport.lastText(history.entries.map(\.text)) else { return }
+        clipboard.copy(text)
+        waitForModifiersReleasedThenPaste()
+        statusUI.show(.done("Вставлено"))
+    }
 
     @objc private func copyHistoryEntry(_ sender: NSMenuItem) {
         let index = sender.tag
