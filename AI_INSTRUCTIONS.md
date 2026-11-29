@@ -290,7 +290,7 @@ open dist/VoiceCapture.app
 
 ### Автообновление (3.8.0, `Updater.swift`)
 
-- Приложение раз в сутки читает `https://api.github.com/repos/oiv-an/voice-capture-mac/releases/latest`, сравнивает `tag_name` (`v<semver>`) с `CFBundleShortVersionString` и берёт asset `*-macOS-arm64.zip`. Описание релиза (body) показывается в окне «Что нового».
+- Приложение раз в сутки читает `https://api.github.com/repos/ElectroUndead/voice-capture-mac/releases/latest`, сравнивает `tag_name` (`v<semver>`) с `CFBundleShortVersionString` и берёт asset `*-macOS-arm64.zip`. Описание релиза (body) показывается в окне «Что нового».
 - Установка: скачать → `ditto -x -k` → проверить bundle id `com.ivol.voicecapture` и версию → отсоединённый `swap.sh` ждёт выхода процесса, меняет .app на месте (откат при ошибке), снимает quarantine, `open`.
 - **Поэтому для каждого релиза обязательно:** тег `vX.Y.Z` = VERSION в build_app.sh, ZIP с именем `VoiceCapture-X.Y.Z-macOS-arm64.zip`, внутри `VoiceCapture.app` (ditto `--keepParent`), release notes в body — их видят пользователи. Release должен быть Latest, не draft/prerelease.
 - CLI-проверка без UI: `VoiceCapture.app/Contents/MacOS/VoiceCapture --update-now`.
@@ -303,8 +303,8 @@ open dist/VoiceCapture.app
 Обязательный порядок:
 
 1. Проверить текущую версию, теги и опубликованные релизы. Выбрать следующий свободный номер: patch для исправлений, minor для новых функций. Старые теги и архивы не перезаписывать.
-2. Обновить VERSION в build_app.sh, README.md (версия, изменения, ссылка скачивания) и создать RELEASE_NOTES_<версия>.md. Описывать реальные изменения и известные ограничения.
-3. Собрать приложение командой `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./build_app.sh`. Проверить версию в Info.plist, архитектуру бинарника, подпись и успешный запуск. Проверку сборки не выдавать за проверку диктовки пользователем.
+2. Обновить VERSION в build_app.sh и актуальную версию/ссылку скачивания в README.md; полную историю изменений в README не дублировать. Создать docs/releases/RELEASE_NOTES_<версия>.md и добавить строку в docs/releases/README.md. Описывать реальные изменения и известные ограничения.
+3. Собрать и установить приложение командой `bash install_app.sh` (CLT-only; полный Xcode не требуется). Проверить версию в Info.plist, архитектуру бинарника, подпись и успешный запуск. Проверку сборки не выдавать за проверку диктовки пользователем.
 4. Упаковать dist/VoiceCapture.app в dist/VoiceCapture-<версия>-macOS-arm64.zip через ditto с сохранением структуры bundle. Проверить ZIP и вычислить SHA256. Модели, настройки и секреты в архив не добавлять.
 5. Проверить git diff --check и состав изменений. Закоммитить относящиеся к задаче файлы, отправить ветку и новый аннотированный тег v<версия> в origin. Посторонние изменения не включать.
 6. Создать полноценный GitHub Release через gh: опубликованный, не draft, не prerelease (если Иван не просил обратного), пометить Latest. Загрузить ZIP приложения и использовать release notes как описание. Одних автоматически генерируемых архивов исходников недостаточно.
