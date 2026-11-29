@@ -8,6 +8,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/VCLog.swift" \
   "$ROOT/Sources/VoiceCapture/DiagnosticReport.swift" \
   "$ROOT/Sources/VoiceCapture/HistoryMenuSupport.swift" \
+  "$ROOT/Sources/VoiceCapture/ErrorGuidance.swift" \
   "$ROOT/Sources/VoiceCapture/LongRecordingPrompt.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"

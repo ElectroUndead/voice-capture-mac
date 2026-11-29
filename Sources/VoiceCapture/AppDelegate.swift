@@ -312,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         if liveBackend == .fluidSpeechPro && !FluidSpeechProStore.isDownloaded {
-            statusUI.show(.error("Сначала скачайте Fluid Speech Pro в настройках"))
+            statusUI.show(.error(ErrorGuidance.message("Сначала скачайте Fluid Speech Pro в настройках")))
             return
         }
 
@@ -327,7 +327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if useFluidAudio {
                 endFluidLiveSession()
             }
-            statusUI.show(.error("Не удалось начать запись"))
+            statusUI.show(.error(ErrorGuidance.message("Не удалось начать запись")))
         }
     }
 
@@ -344,7 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSLog(
                 "[App] Слишком коротко (\(samples.count) сэмплов) — держите \(settings.hotkeyDisplayName) дольше"
             )
-            statusUI.show(.error("Слишком коротко — держите \(settings.hotkeyDisplayName) дольше"))
+            statusUI.show(.error(ErrorGuidance.message("Слишком коротко — держите \(settings.hotkeyDisplayName) дольше")))
             return
         }
 
@@ -357,7 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         guard rms > 0.0015 else {
             NSLog("[App] Тишина (RMS=\(rms)) — пропуск")
-            statusUI.show(.error("Тишина — ничего не сказано"))
+            statusUI.show(.error(ErrorGuidance.message("Тишина — ничего не сказано")))
             return
         }
 
@@ -376,7 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self = self, self.isProcessing else { return }
             NSLog("[App] WATCHDOG: распознавание висит >90с — сброс")
             self.isProcessing = false
-            self.statusUI.show(.error("Распознавание зависло — попробуйте снова"))
+            self.statusUI.show(.error(ErrorGuidance.message("Распознавание зависло — попробуйте снова")))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 90, execute: watchdog)
 
@@ -409,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 DispatchQueue.main.async {
                     watchdog.cancel()
                     self.isProcessing = false
-                    self.statusUI.show(.error(error.localizedDescription))
+                    self.statusUI.show(.error(ErrorGuidance.message(error.localizedDescription)))
                 }
             }
         }
@@ -545,7 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.gigaJobID += 1
             self.gigaFinalTask?.cancel()
             self.isProcessing = false
-            self.statusUI.show(.error("GigaAM: превышено время обработки"))
+            self.statusUI.show(.error(ErrorGuidance.message("GigaAM: превышено время обработки")))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: watchdog)
         let recognizer = gigaRecognizer(for: settings.backend)
@@ -566,7 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     guard self.gigaJobID == job else { return }
                     self.gigaFinalTask = nil
                     self.isProcessing = false
-                    self.statusUI.show(.error(error.localizedDescription))
+                    self.statusUI.show(.error(ErrorGuidance.message(error.localizedDescription)))
                 }
             }
         }
@@ -594,7 +594,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await MainActor.run {
                     watchdog.cancel()
                     self.isProcessing = false
-                    self.statusUI.show(.error(error.localizedDescription))
+                    self.statusUI.show(.error(ErrorGuidance.message(error.localizedDescription)))
                 }
             }
         }
@@ -658,7 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     DispatchQueue.main.async {
                         watchdog.cancel()
                         self.isProcessing = false
-                        self.statusUI.show(.error("Распознавание не дало результата"))
+                        self.statusUI.show(.error(ErrorGuidance.message("Распознавание не дало результата")))
                     }
                 }
             }
@@ -708,7 +708,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             addCurrentResultAsTodo = false
             translateCurrentResult = false
             NSLog("[App] Пустой результат распознавания")
-            statusUI.show(.error("Пустой результат"))
+            statusUI.show(.error(ErrorGuidance.message("Пустой результат")))
             return
         }
         if let source = source {
@@ -736,7 +736,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         translateCurrentResult = false
         guard appleTranslation.isAvailable else {
             isProcessing = false
-            statusUI.show(.error("Перевод требует macOS 15+"))
+            statusUI.show(.error(ErrorGuidance.message("Перевод требует macOS 15+")))
             NSLog("[Translation] macOS < 15 — исходный русский текст оставлен в буфере")
             clipboard.copy(text)
             history.add(text: text, source: source ?? "")
@@ -758,7 +758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .failure(let error):
                 self.isProcessing = false
                 NSLog("[Translation] Ошибка: \(error.localizedDescription)")
-                self.statusUI.show(.error("Перевод: \(error.localizedDescription)"))
+                self.statusUI.show(.error(ErrorGuidance.message("Перевод: \(error.localizedDescription)")))
                 // Русский исходник не теряем: он остаётся в буфере и истории.
                 self.clipboard.copy(text)
                 self.history.add(text: text, source: source ?? "")
@@ -933,7 +933,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try FluidAudioRecognizer.deleteModel()
             statusUI.show(.done("Модель FluidAudio удалена"))
         } catch {
-            statusUI.show(.error("Не удалось удалить модель: \(error.localizedDescription)"))
+            statusUI.show(.error(ErrorGuidance.message("Не удалось удалить модель: \(error.localizedDescription)")))
         }
     }
 

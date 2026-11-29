@@ -156,6 +156,16 @@ func test_long_recording_prompt_threshold() {
 
 test_long_recording_prompt_threshold()
 
+func test_error_guidance_is_short_and_actionable() {
+    expect(ErrorGuidance.message("Не удалось начать запись") == "Запись не началась → Диагностика", "start error hint")
+    expect(ErrorGuidance.message("Тишина — ничего не сказано") == "Тишина → Повторите", "silence hint")
+    expect(ErrorGuidance.message("Сначала скачайте Fluid Speech Pro в настройках") == "Нет модели → Настройки", "model hint")
+    expect(ErrorGuidance.message("Распознавание зависло — попробуйте снова") == "Зависло → Повторите", "timeout hint")
+    expect(ErrorGuidance.message("Неизвестная ошибка") == "Неизвестная ошибка", "unknown unchanged")
+}
+
+test_error_guidance_is_short_and_actionable()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
