@@ -29,7 +29,7 @@ final class Updater: NSObject {
     }
 
     private static let apiURL = URL(
-        string: "https://api.github.com/repos/oiv-an/voice-capture-mac/releases/latest")!
+        string: "https://api.github.com/repos/ElectroUndead/voice-capture-mac/releases/latest")!
     private static let bundleID = "com.ivol.voicecapture"
     private static let checkInterval: TimeInterval = 24 * 60 * 60
     private static let lastCheckKey = "UpdaterLastCheck"
