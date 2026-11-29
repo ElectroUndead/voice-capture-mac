@@ -5,6 +5,7 @@ OUT="${TMPDIR:-/tmp}/vc_hotkey_tests"
 swiftc -O \
   "$ROOT/Sources/VoiceCapture/HotkeyStateMachine.swift" \
   "$ROOT/Sources/VoiceCapture/HotkeyRecoveryPolicy.swift" \
+  "$ROOT/Sources/VoiceCapture/VCLog.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"
 "$OUT"

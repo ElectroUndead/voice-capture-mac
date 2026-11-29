@@ -75,6 +75,10 @@ func test_no_action_when_healthy() {
     expect(action == .none, "no action when healthy")
 }
 
+func test_log_subsystem() {
+    expect(VCLog.subsystem == "com.ivol.voicecapture", "log subsystem")
+}
+
 test_press_when_modifiers_and_key_held()
 test_release_uses_modifiers_captured_at_press()
 test_repeated_key_down_does_not_press_twice()
@@ -84,6 +88,7 @@ test_reenable_when_tap_disabled()
 test_recreate_after_three_recent_disables()
 test_old_disables_do_not_trigger_recreate()
 test_no_action_when_healthy()
+test_log_subsystem()
 
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
