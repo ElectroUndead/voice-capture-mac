@@ -79,6 +79,7 @@ final class GlobalHotkeyMonitor {
     }
 
     func stop() {
+        releaseActiveHold()
         generation += 1
         mode = .stopped
         tearDownTap()
@@ -237,20 +238,37 @@ final class GlobalHotkeyMonitor {
                 break
             case .reenable:
                 if let tap = self.eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
-                self.lastError = nil
-                VCLog.hotkey.info("event tap re-enabled")
+                if self.tapIsEnabled() {
+                    self.lastError = nil
+                    VCLog.hotkey.info("event tap re-enabled")
+                } else {
+                    VCLog.hotkey.error("event tap remained disabled after re-enable; recreating")
+                    self.recreateTapOrFallback(failureReason: "event tap re-enable failed")
+                }
             case .recreate:
-                self.tearDownTap()
-                if self.startEventTap() { return }
-                self.fallbackToPolling(reason: "event tap recreate failed")
+                self.recreateTapOrFallback(failureReason: "event tap recreate failed")
             case .fallbackToPolling:
+                self.releaseActiveHold()
                 self.tearDownTap()
                 self.fallbackToPolling(reason: "event tap fallback requested")
             }
         }
     }
 
+    private func recreateTapOrFallback(failureReason: String) {
+        releaseActiveHold()
+        tearDownTap()
+        if startEventTap() { return }
+        fallbackToPolling(reason: failureReason)
+    }
+
+    private func releaseActiveHold() {
+        apply(HotkeySnapshot(flags: [], keyHeld: false), generation: generation)
+    }
+
     private func fallbackToPolling(reason: String) {
+        releaseActiveHold()
+        stateMachine.reset()
         recoveryCount += 1
         mode = .polling
         startPolling()

@@ -60,6 +60,14 @@ func test_recreate_after_three_recent_disables() {
     expect(action == .recreate, "recreate after three recent disables")
 }
 
+func test_recreate_after_three_recent_disables_when_tap_disabled() {
+    let now = Date()
+    let events = [now, now.addingTimeInterval(-10), now.addingTimeInterval(-20)]
+    let action: HotkeyRecoveryAction = HotkeyRecoveryPolicy().action(
+        tapEnabled: false, disabledEvents: events, now: now)
+    expect(action == .recreate, "recreate after three recent disables even when tap disabled")
+}
+
 func test_old_disables_do_not_trigger_recreate() {
     let now = Date()
     let events = [now.addingTimeInterval(-121), now.addingTimeInterval(-122),
@@ -86,6 +94,7 @@ test_missing_required_key_does_not_press()
 test_diagnostics_render()
 test_reenable_when_tap_disabled()
 test_recreate_after_three_recent_disables()
+test_recreate_after_three_recent_disables_when_tap_disabled()
 test_old_disables_do_not_trigger_recreate()
 test_no_action_when_healthy()
 test_log_subsystem()

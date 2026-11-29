@@ -17,8 +17,8 @@ struct HotkeyRecoveryPolicy {
     }
 
     func action(tapEnabled: Bool, disabledEvents: [Date], now: Date) -> HotkeyRecoveryAction {
-        guard tapEnabled else { return .reenable }
         let recentCount = disabledEvents.filter { now.timeIntervalSince($0) <= disabledWindow }.count
-        return recentCount >= recreateThreshold ? .recreate : .none
+        if recentCount >= recreateThreshold { return .recreate }
+        return tapEnabled ? .none : .reenable
     }
 }
