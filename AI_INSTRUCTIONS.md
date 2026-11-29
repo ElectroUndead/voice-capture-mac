@@ -88,19 +88,21 @@ VoiceCapture/
 ## 4. Как собирать и запускать
 
 ```bash
-# Активный тулчейн (один раз; требует пароль админа)
-sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+# Проверить активный тулчейн (Command Line Tools достаточно; Xcode не нужен)
+xcode-select -p
 
-# 1) Собрать whisper.cpp (один раз или после обновления Vendor)
-./build_whisper.sh
+# Собрать whisper.cpp при необходимости, собрать .app, установить в /Applications и запустить
+bash install_app.sh
 
-# 2a) Запуск из исходников (быстро, для разработки)
-swift run
-
-# 2b) Сборка .app
-./build_app.sh
+# Только собрать без установки
+bash build_app.sh
 open dist/VoiceCapture.app
+
+# Быстрый запуск из исходников для разработки
+swift run
 ```
+
+> `install_app.sh` сам вызывает `build_app.sh`, а тот при отсутствии `Vendor/install/lib/libwhisper_combined.a` собирает whisper.cpp через `build_whisper.sh`.
 
 > ВАЖНО про инструменты сборки whisper.cpp:
 > - cmake/Homebrew **НЕ нужны**. `build_whisper.sh` компилирует исходники ggml+whisper напрямую через `clang++` с фреймворком Accelerate.
