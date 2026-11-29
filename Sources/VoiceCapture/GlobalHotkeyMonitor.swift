@@ -13,10 +13,11 @@ import Foundation
 /// - ⌥ Option — перевести результат (Apple Translation);
 /// - ⇧ Shift  — не вставлять, а добавить результат задачей в список дел.
 ///
-/// Реализация: глобальный CGEventTap (flagsChanged/keyDown/keyUp). События несут
-/// виртуальные keycode, которые не зависят от раскладки, поэтому Cmd+E работает
-/// и на русской, и на английской раскладке. Если tap недоступен (нет разрешения
-/// Accessibility), используется прежний опрос состояния.
+/// Реализация: глобальный CGEventTap (flagsChanged/keyDown/keyUp). Каждое событие
+/// перечитывает актуальное состояние клавиатуры через CGEventSource, поэтому
+/// пропущенное событие не оставляет залипшее состояние. Если tap недоступен или
+/// отключён системой, монитор восстанавливает его, а при повторных сбоях
+/// переключается на опрос состояния.
 final class GlobalHotkeyMonitor {
     var onPress: () -> Void = {}
     /// (shouldTranslate, asTodo) — состояние доп. модификаторов на момент отпускания.
@@ -28,20 +29,35 @@ final class GlobalHotkeyMonitor {
 
     private var settings: AppSettings
     private var timer: Timer?
+    private var watchdogTimer: Timer?
     private var eventTap: CFMachPort?
     private var tapSource: CFRunLoopSource?
-    private var pressedKeyCodes: Set<Int> = []
-    private var currentFlags: CGEventFlags = []
-    private var isActive = false  // основная комбинация сейчас "нажата"
-    private var translationModifierActive = false
-    private var todoModifierActive = false
+    private var stateMachine: HotkeyStateMachine
+    private let recoveryPolicy = HotkeyRecoveryPolicy()
+    private var disabledEvents: [Date] = []
+    private var generation = 0
+    private var mode: HotkeyMonitorMode = .stopped
+    private var recoveryCount = 0
+    private var lastError: String?
 
     init(settings: AppSettings) {
         self.settings = settings
+        self.stateMachine = HotkeyStateMachine(configuration: Self.configuration(from: settings))
+    }
+
+    var diagnosticSummary: String {
+        HotkeyMonitorDiagnostics(
+            mode: mode,
+            tapEnabled: eventTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false,
+            generation: generation,
+            recoveryCount: recoveryCount,
+            lastError: lastError
+        ).render()
     }
 
     func updateSettings(_ s: AppSettings) {
         self.settings = s
+        stateMachine.configuration = Self.configuration(from: s)
     }
 
     // MARK: - Accessibility
@@ -58,34 +74,33 @@ final class GlobalHotkeyMonitor {
     func start() {
         guard timer == nil && eventTap == nil else { return }
         if startEventTap() { return }
+        mode = .polling
         startPolling()
     }
 
     func stop() {
-        if let tap = eventTap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            if let source = tapSource {
-                CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-            }
-            eventTap = nil
-            tapSource = nil
-        }
+        generation += 1
+        mode = .stopped
+        tearDownTap()
         timer?.invalidate()
         timer = nil
-        pressedKeyCodes.removeAll()
-        currentFlags = []
-        isActive = false
-        if translationModifierActive {
-            translationModifierActive = false
-            onTranslationModifierChanged(false)
-        }
-        if todoModifierActive {
-            todoModifierActive = false
-            onTodoModifierChanged(false)
-        }
+        disabledEvents.removeAll()
+        stateMachine.reset()
+        // Бейджи сбрасываются безусловно: подписчики игнорируют вызовы вне записи.
+        onTranslationModifierChanged(false)
+        onTodoModifierChanged(false)
     }
 
     // MARK: - Event tap
+
+    private static func configuration(from settings: AppSettings) -> HotkeyConfiguration {
+        HotkeyConfiguration(
+            keyCode: settings.hotkeyKeyCode,
+            requiresCommand: settings.hotkeyRequiresCommand,
+            requiresControl: settings.hotkeyRequiresControl,
+            requiresOption: settings.hotkeyRequiresOption,
+            requiresShift: settings.hotkeyRequiresShift)
+    }
 
     private func startEventTap() -> Bool {
         let mask =
@@ -108,43 +123,58 @@ final class GlobalHotkeyMonitor {
                 },
                 userInfo: refcon)
         else {
-            NSLog("[Hotkey] event tap недоступен, переходим на опрос")
+            lastError = "event tap unavailable"
+            VCLog.hotkey.error("event tap unavailable, falling back to polling")
             return false
         }
 
+        mode = .tap
+        generation += 1
+        stateMachine.configuration = Self.configuration(from: settings)
+        stateMachine.reset()
         eventTap = tap
         if let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) {
             tapSource = source
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         }
         CGEvent.tapEnable(tap: tap, enable: true)
-        NSLog("[Hotkey] event tap запущен")
+        disabledEvents.removeAll()
+        lastError = nil
+        startWatchdog()
+        VCLog.hotkey.info("event tap started")
         return true
     }
 
+    private func tearDownTap() {
+        if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source = tapSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        eventTap = nil
+        tapSource = nil
+        watchdogTimer?.invalidate()
+        watchdogTimer = nil
+    }
+
     fileprivate func handleTapEvent(type: CGEventType, event: CGEvent) {
+        let eventGeneration = generation
+        guard mode == .tap, eventGeneration == generation, eventTap != nil else { return }
+
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // Система отключила tap (например, не успели обработать) — включаем обратно.
-            if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+            disabledEvents.append(Date())
+            let enabled = tapIsEnabled()
+            lastError = "event tap disabled by system"
+            VCLog.hotkey.info("event tap disabled (enabled=\(enabled))")
+            applyRecovery(tapEnabled: enabled, generation: eventGeneration)
             return
         }
 
-        switch type {
-        case .flagsChanged:
-            currentFlags = event.flags
-        case .keyDown:
-            pressedKeyCodes.insert(Int(event.getIntegerValueField(.keyboardEventKeycode)))
-        case .keyUp:
-            pressedKeyCodes.remove(Int(event.getIntegerValueField(.keyboardEventKeycode)))
-        default:
-            return
-        }
-
-        let flags = currentFlags
-        let keyCode = settings.hotkeyKeyCode
-        let keyHeld = keyCode < 0 || pressedKeyCodes.contains(keyCode)
+        guard type == .flagsChanged || type == .keyDown || type == .keyUp else { return }
+        // Состояние читается из CGEventSource на каждом событии: данные самой
+        // очереди событий могут быть просрочены после пропущенного события.
+        let snapshot = freshSnapshot()
         DispatchQueue.main.async { [weak self] in
-            self?.update(flags: flags, keyHeld: keyHeld)
+            self?.apply(snapshot, generation: eventGeneration)
         }
     }
 
@@ -155,82 +185,101 @@ final class GlobalHotkeyMonitor {
             self?.poll()
         }
         RunLoop.main.add(t, forMode: .common)
-        self.timer = t
-        NSLog("[Hotkey] Монитор модификаторов запущен (polling)")
+        timer = t
+        VCLog.hotkey.info("modifier monitor started (polling)")
     }
 
     private func poll() {
+        guard mode == .polling else { return }
+        apply(freshSnapshot(), generation: generation)
+    }
+
+    private func freshSnapshot() -> HotkeySnapshot {
         let flags = CGEventSource.flagsState(.combinedSessionState)
-        let keyHeld: Bool
-        if settings.hotkeyKeyCode >= 0 {
-            keyHeld = CGEventSource.keyState(
-                .combinedSessionState, key: CGKeyCode(settings.hotkeyKeyCode))
-        } else {
-            keyHeld = true
+        let keyCode = settings.hotkeyKeyCode
+        let keyHeld = keyCode < 0
+            ? true
+            : CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(keyCode))
+        return HotkeySnapshot(flags: flags, keyHeld: keyHeld)
+    }
+
+    // MARK: - Watchdog / recovery
+
+    private func startWatchdog() {
+        let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
+            self?.runWatchdog()
         }
-        update(flags: flags, keyHeld: keyHeld)
+        RunLoop.main.add(t, forMode: .common)
+        watchdogTimer = t
+    }
+
+    private func runWatchdog() {
+        guard mode == .tap else { return }
+        let cutoff = Date().addingTimeInterval(-recoveryPolicy.disabledWindow)
+        disabledEvents = disabledEvents.filter { $0 > cutoff }
+        applyRecovery(tapEnabled: tapIsEnabled(), generation: generation)
+    }
+
+    private func tapIsEnabled() -> Bool {
+        guard let tap = eventTap else { return false }
+        return CGEvent.tapIsEnabled(tap: tap)
+    }
+
+    private func applyRecovery(tapEnabled: Bool, generation: Int) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.generation == generation, self.mode == .tap else { return }
+            let action = self.recoveryPolicy.action(
+                tapEnabled: tapEnabled,
+                disabledEvents: self.disabledEvents,
+                now: Date())
+            switch action {
+            case .none:
+                break
+            case .reenable:
+                if let tap = self.eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                self.lastError = nil
+                VCLog.hotkey.info("event tap re-enabled")
+            case .recreate:
+                self.tearDownTap()
+                if self.startEventTap() { return }
+                self.fallbackToPolling(reason: "event tap recreate failed")
+            case .fallbackToPolling:
+                self.tearDownTap()
+                self.fallbackToPolling(reason: "event tap fallback requested")
+            }
+        }
+    }
+
+    private func fallbackToPolling(reason: String) {
+        recoveryCount += 1
+        mode = .polling
+        startPolling()
+        lastError = reason
+        VCLog.hotkey.error("\(reason), falling back to polling")
     }
 
     // MARK: - State machine
 
-    private func update(flags: CGEventFlags, keyHeld: Bool) {
-        let allPressed = comboSatisfied(flags, keyHeld: keyHeld)
-        let optionHeld =
-            !settings.hotkeyRequiresOption && flags.contains(.maskAlternate)
-        let shiftHeld =
-            !settings.hotkeyRequiresShift && flags.contains(.maskShift)
-
-        if allPressed && !isActive {
-            isActive = true
-            translationModifierActive = optionHeld
-            todoModifierActive = shiftHeld
-            onPress()
-            onTranslationModifierChanged(translationModifierActive)
-            onTodoModifierChanged(todoModifierActive)
-            return
-        }
-
-        guard isActive else { return }
-
-        if allPressed {
-            if optionHeld != translationModifierActive {
-                translationModifierActive = optionHeld
-                onTranslationModifierChanged(optionHeld)
+    private func apply(_ snapshot: HotkeySnapshot, generation: Int) {
+        guard self.generation == generation else { return }
+        for transition in stateMachine.reduce(snapshot) {
+            switch transition {
+            case .press(let translationModifier, let todoModifier):
+                onPress()
+                onTranslationModifierChanged(translationModifier)
+                onTodoModifierChanged(todoModifier)
+            case .release(let shouldTranslate, let asTodo):
+                // Бейджи сбрасываются до onRelease: подписчик проверяет isRecording,
+                // который onRelease уже успел бы выключить.
+                onTranslationModifierChanged(false)
+                onTodoModifierChanged(false)
+                onRelease(shouldTranslate, asTodo)
+                return  // хвост release из state machine — те же сбросы бейджей
+            case .translationChanged(let active):
+                onTranslationModifierChanged(active)
+            case .todoChanged(let active):
+                onTodoModifierChanged(active)
             }
-            if shiftHeld != todoModifierActive {
-                todoModifierActive = shiftHeld
-                onTodoModifierChanged(shiftHeld)
-            }
-            return
         }
-
-        // Основной хоткей отпущен. Используем ПРЕДЫДУЩЕЕ состояние доп. модификаторов:
-        // это позволяет отпустить все клавиши одновременно между двумя poll.
-        let shouldTranslate = translationModifierActive
-        let asTodo = todoModifierActive
-        isActive = false
-        translationModifierActive = false
-        todoModifierActive = false
-        onTranslationModifierChanged(false)
-        onTodoModifierChanged(false)
-        onRelease(shouldTranslate, asTodo)
-    }
-
-    private func comboSatisfied(_ flags: CGEventFlags, keyHeld: Bool) -> Bool {
-        let requires = [
-            settings.hotkeyRequiresCommand,
-            settings.hotkeyRequiresControl,
-            settings.hotkeyRequiresOption,
-            settings.hotkeyRequiresShift,
-        ]
-        guard requires.contains(true) else { return false }
-
-        if settings.hotkeyRequiresCommand && !flags.contains(.maskCommand) { return false }
-        if settings.hotkeyRequiresControl && !flags.contains(.maskControl) { return false }
-        if settings.hotkeyRequiresOption && !flags.contains(.maskAlternate) { return false }
-        if settings.hotkeyRequiresShift && !flags.contains(.maskShift) { return false }
-        // Дополнительная клавиша (например E для ⌘E) должна быть зажата вместе с модификаторами.
-        if !keyHeld { return false }
-        return true
     }
 }
