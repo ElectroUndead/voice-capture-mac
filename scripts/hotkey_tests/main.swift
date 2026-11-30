@@ -183,6 +183,17 @@ func test_live_text_tail() {
 
 test_live_text_tail()
 
+
+func test_streaming_motion_settings() {
+    expect(StreamingMotion.shouldAnimate(reduceMotion: false), "motion enabled")
+    expect(!StreamingMotion.shouldAnimate(reduceMotion: true), "reduce motion")
+    expect(StreamingMotion.appearanceDuration == 0.12, "appearance duration")
+    expect(StreamingMotion.heightDuration == 0.10, "height duration")
+    expect(StreamingMotion.pulseDuration == 1.2, "pulse duration")
+}
+
+test_streaming_motion_settings()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

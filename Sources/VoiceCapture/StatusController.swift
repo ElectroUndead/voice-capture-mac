@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// Маленькое плавающее окно-индикатор: показывает состояние (запись / обработка / результат).
 final class StatusController {
@@ -21,6 +22,10 @@ final class StatusController {
     private var todoMode = false
     private var currentState: State = .idle
     private var hideTimer: Timer?
+
+    private var reduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     func show(_ state: State) {
         DispatchQueue.main.async { [weak self] in
@@ -119,11 +124,38 @@ final class StatusController {
         w.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
-    private func setWindowSize(width: CGFloat, height: CGFloat) {
+    private func setWindowSize(width: CGFloat, height: CGFloat, animated: Bool = false) {
         guard let window else { return }
         var frame = window.frame
         frame.size = NSSize(width: width, height: height)
-        window.setFrame(frame, display: true)
+        if animated && StreamingMotion.shouldAnimate(reduceMotion: reduceMotion) {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = StreamingMotion.heightDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().setFrame(frame, display: true)
+            }
+        } else {
+            window.setFrame(frame, display: true)
+        }
+    }
+
+    /// Мягкая пульсация точки во время живого потока; смысл цвета не меняется.
+    private func updateDotPulse(_ active: Bool) {
+        dot.wantsLayer = true
+        guard let layer = dot.layer else { return }
+        if active && StreamingMotion.shouldAnimate(reduceMotion: reduceMotion) {
+            guard layer.animation(forKey: "vc_pulse") == nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 1.0
+            pulse.toValue = 0.55
+            pulse.duration = StreamingMotion.pulseDuration
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            layer.add(pulse, forKey: "vc_pulse")
+        } else {
+            layer.removeAnimation(forKey: "vc_pulse")
+            layer.opacity = 1
+        }
     }
 
     private func applyCompactLayout() {
@@ -135,7 +167,7 @@ final class StatusController {
         dot.frame.origin.y = 26
     }
 
-    private func applyLiveTextLayout(_ text: String) {
+    private func applyLiveTextLayout(_ text: String, animateHeight: Bool = false) {
         let windowWidth: CGFloat = 620
         let horizontalTextInset: CGFloat = 42
         let rightInset: CGFloat = 16
@@ -176,7 +208,9 @@ final class StatusController {
         )
         let textHeight = min(measuredTextHeight, windowHeight - verticalInset * 2)
 
-        setWindowSize(width: windowWidth, height: windowHeight)
+        let heightChanged = abs(windowHeight - (window?.frame.height ?? 0)) >= 16
+        setWindowSize(width: windowWidth, height: windowHeight,
+                      animated: animateHeight && heightChanged)
         liveTextView.frame = NSRect(
             x: horizontalTextInset,
             y: windowHeight - verticalInset - textHeight,
@@ -221,8 +255,19 @@ final class StatusController {
 
     private func render(_ state: State) {
         ensureWindow()
+        let previousState = currentState
         currentState = state
         hideTimer?.invalidate()
+
+        let enteringLive: Bool
+        switch previousState {
+        case .idle, .done, .error:
+            switch state {
+            case .recording, .liveText, .processing, .translating: enteringLive = true
+            default: enteringLive = false
+            }
+        default: enteringLive = false
+        }
 
         switch state {
         case .idle:
@@ -250,14 +295,33 @@ final class StatusController {
             scheduleHide(after: 4.0)
         }
 
+        let shouldPulse: Bool
+        switch state {
+        case .recording, .liveText, .processing, .translating: shouldPulse = true
+        default: shouldPulse = false
+        }
+        updateDotPulse(shouldPulse)
+
         if case .liveText(let text) = state {
-            applyLiveTextLayout(text)
+            applyLiveTextLayout(text, animateHeight: !enteringLive)
         } else {
             applyCompactLayout()
         }
 
         updateRecordingIndicator()
         position()
+
+        if enteringLive && StreamingMotion.shouldAnimate(reduceMotion: reduceMotion),
+           let window {
+            window.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = StreamingMotion.appearanceDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().alphaValue = 1
+            }
+        } else {
+            window?.alphaValue = 1
+        }
         window?.orderFrontRegardless()
     }
 
