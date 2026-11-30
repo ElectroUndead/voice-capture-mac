@@ -257,6 +257,15 @@ func test_streaming_text_style_keeps_white_base() {
 }
 
 test_streaming_text_style_keeps_white_base()
+func test_hallucination_filter_discards_short_fillers() {
+    expect(HallucinationFilter.isFiller("  Okay, "), "normalized filler")
+    expect(HallucinationFilter.shouldDiscard(text: "Okay.", duration: 0.54), "short okay")
+    expect(HallucinationFilter.shouldDiscard(text: "Oh.", duration: 1.0), "short oh")
+    expect(!HallucinationFilter.shouldDiscard(text: "Okay.", duration: 3.0), "long okay")
+    expect(!HallucinationFilter.shouldDiscard(text: "Перец Кастян перец.", duration: 1.0), "real text")
+}
+
+test_hallucination_filter_discards_short_fillers()
 
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")

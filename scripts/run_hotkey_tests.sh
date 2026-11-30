@@ -15,6 +15,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/StreamingTextStyle.swift" \
   "$ROOT/Sources/VoiceCapture/StreamingMotion.swift" \
   "$ROOT/Sources/VoiceCapture/SilenceGate.swift" \
+  "$ROOT/Sources/VoiceCapture/HallucinationFilter.swift" \
   "$ROOT/Sources/VoiceCapture/UxFollowupSupport.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -framework AppKit \
