@@ -172,6 +172,17 @@ func test_first_run_hint() {
 
 test_first_run_hint()
 
+func test_live_text_tail() {
+    expect(LiveTextTail.displayText("") == "Слушаю…", "empty hint")
+    expect(LiveTextTail.displayText("a") == "a …", "short tail marker")
+    let six = LiveTextTail.displayText("a\nb\nc\nd\ne\nf")
+    expect(six.hasPrefix("…\n"), "truncated prefix")
+    expect(six.hasSuffix(" …"), "live suffix")
+    expect(six.contains("c\nd\ne\nf"), "last four lines")
+}
+
+test_live_text_tail()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

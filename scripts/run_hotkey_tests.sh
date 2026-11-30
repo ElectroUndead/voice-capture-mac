@@ -11,6 +11,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/ErrorGuidance.swift" \
   "$ROOT/Sources/VoiceCapture/LongRecordingPrompt.swift" \
   "$ROOT/Sources/VoiceCapture/FirstRunHint.swift" \
+  "$ROOT/Sources/VoiceCapture/LiveTextTail.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"
 "$OUT"
