@@ -2,6 +2,11 @@ import CoreGraphics
 
 /// Решает, можно ли «съесть» событие клавиши, чтобы оно не попало в текст.
 struct HotkeyEventFilter {
+    /// Escape — отдельная команда «закрыть/отменить», а не часть комбинации.
+    static func isCancelKey(keyCode: Int) -> Bool {
+        keyCode == 53
+    }
+
     static func shouldSwallow(keyCode: Int, flags: CGEventFlags, configuration: HotkeyConfiguration) -> Bool {
         guard keyCode >= 0, keyCode == configuration.keyCode else { return false }
         let commandOK = !configuration.requiresCommand || flags.contains(.maskCommand)

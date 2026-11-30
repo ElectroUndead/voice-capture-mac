@@ -26,6 +26,8 @@ final class GlobalHotkeyMonitor {
     var onTranslationModifierChanged: (Bool) -> Void = { _ in }
     /// Включает/выключает бейдж «задача» в оверлее во время записи.
     var onTodoModifierChanged: (Bool) -> Void = { _ in }
+    /// Escape: закрыть оверлей и отменить текущую запись/обработку.
+    var onCancel: () -> Void = {}
 
     private var settings: AppSettings
     private var timer: Timer?
@@ -38,6 +40,7 @@ final class GlobalHotkeyMonitor {
     private var generation = 0
     private var mode: HotkeyMonitorMode = .stopped
     private var recoveryCount = 0
+    private var cancelKeyDown = false
     private var lastError: String?
 
     init(settings: AppSettings) {
@@ -182,13 +185,24 @@ final class GlobalHotkeyMonitor {
         }
 
         guard type == .flagsChanged || type == .keyDown || type == .keyUp else { return }
+
+        let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
+        if type == .keyDown && HotkeyEventFilter.isCancelKey(keyCode: keyCode) {
+            if !cancelKeyDown {
+                cancelKeyDown = true
+                DispatchQueue.main.async { [weak self] in self?.onCancel() }
+            }
+        } else if type == .keyUp && HotkeyEventFilter.isCancelKey(keyCode: keyCode) {
+            cancelKeyDown = false
+        }
+
         // Состояние читается из CGEventSource на каждом событии: данные самой
         // очереди событий могут быть просрочены после пропущенного события.
         let sourceKeyHeld = settings.hotkeyKeyCode < 0 || CGEventSource.keyState(
             .combinedSessionState, key: CGKeyCode(settings.hotkeyKeyCode))
         let snapshot = HotkeyEventSnapshot.make(
             eventFlags: event.flags,
-            eventKeyCode: Int(event.getIntegerValueField(.keyboardEventKeycode)),
+            eventKeyCode: keyCode,
             type: type,
             configuredKeyCode: settings.hotkeyKeyCode,
             sourceKeyHeld: sourceKeyHeld)

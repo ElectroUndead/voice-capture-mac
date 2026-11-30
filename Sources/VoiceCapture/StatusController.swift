@@ -276,7 +276,7 @@ final class StatusController {
             return
         case .recording:
             dot.layer?.backgroundColor = NSColor.systemRed.cgColor
-            label.stringValue = "Запись… (отпустите клавиши)"
+            label.stringValue = "Запись… (отпустите или Esc)"
         case .liveText:
             dot.layer?.backgroundColor = NSColor.systemRed.cgColor
         case .processing:

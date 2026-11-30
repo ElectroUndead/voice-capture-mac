@@ -307,6 +307,13 @@ func test_hotkey_event_snapshot_prefers_event_flags() {
 
 test_hotkey_event_snapshot_prefers_event_flags()
 
+func test_hotkey_cancel_key_is_escape() {
+    expect(HotkeyEventFilter.isCancelKey(keyCode: 53), "escape cancels")
+    expect(!HotkeyEventFilter.isCancelKey(keyCode: 14), "hotkey does not cancel")
+}
+
+test_hotkey_cancel_key_is_escape()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

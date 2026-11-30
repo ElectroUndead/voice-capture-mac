@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var addCurrentResultAsTodo = false
 
     private var isProcessing = false
+    private var discardPendingResult = false
     private var historyCycleIndex: Int?
     /// Фиксируется при отпускании основного хоткея: Option должен был удерживаться до конца.
     private var translateCurrentResult = false
@@ -348,6 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 shouldTranslate: shouldTranslate,
                 asTodo: asTodo && (self?.settings.todoEnabled ?? false))
         }
+        hotkeys.onCancel = { [weak self] in self?.cancelCurrentTranscription() }
         hotkeys.onTodoModifierChanged = { [weak self] active in
             guard let self = self, self.recorder.isRecording else { return }
             self.statusUI.setTodoMode(self.settings.todoEnabled && active)
@@ -362,6 +364,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Recording flow
 
+    /// Escape: закрывает оверлей и не даёт запоздавшему результату появиться снова.
+    private func cancelCurrentTranscription() {
+        if recorder.isRecording {
+            recorder.cancel()
+            endFluidLiveSession()
+        }
+        discardPendingResult = true
+        isProcessing = false
+        VCLog.app.info("transcription cancelled by Escape")
+        recordingStartedAt = nil
+        lastRecordingDuration = 0
+        translateCurrentResult = false
+        addCurrentResultAsTodo = false
+        statusUI.setTodoMode(false)
+        statusUI.setTranslationBadge(nil)
+        statusUI.show(.idle)
+        setMenuBarIcon(active: false)
+    }
+
     private func startRecording() {
         guard !isProcessing else {
             statusUI.show(.error(ErrorGuidance.message(BusyNotice.message)))
@@ -371,6 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         translateCurrentResult = false
         addCurrentResultAsTodo = false
+        discardPendingResult = false
         statusUI.setTranslationBadge(nil)
         statusUI.setTodoMode(false)
         let useFluidAudio = settings.backend.isLiveCoreML
@@ -778,6 +800,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func handleResult(_ text: String, settings: AppSettings, source: String? = nil) {
+        if discardPendingResult {
+            discardPendingResult = false
+            isProcessing = false
+            addCurrentResultAsTodo = false
+            translateCurrentResult = false
+            statusUI.show(.idle)
+            return
+        }
         let text = SpeechTextCleaner.clean(text)
         guard !text.isEmpty else {
             isProcessing = false
