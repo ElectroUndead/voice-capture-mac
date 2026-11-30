@@ -166,9 +166,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(
-                systemSymbolName: "mic.fill", accessibilityDescription: "VoiceCapture")
-            button.image?.isTemplate = true
+            if let url = Bundle.main.url(forResource: "StatusIcon", withExtension: "png"),
+               let image = NSImage(contentsOf: url) {
+                image.isTemplate = true
+                image.size = NSSize(width: 18, height: 18)
+                button.image = image
+            } else {
+                button.image = NSImage(
+                    systemSymbolName: "mic.fill", accessibilityDescription: "VoiceCapture")
+                button.image?.isTemplate = true
+            }
         }
 
         let menu = NSMenu()
