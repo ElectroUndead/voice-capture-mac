@@ -13,6 +13,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/FirstRunHint.swift" \
   "$ROOT/Sources/VoiceCapture/LiveTextTail.swift" \
   "$ROOT/Sources/VoiceCapture/StreamingMotion.swift" \
+  "$ROOT/Sources/VoiceCapture/SilenceGate.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -o "$OUT"
 "$OUT"

@@ -27,6 +27,8 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     private let sampleQueue = DispatchQueue(label: "audio.recorder.samples")
     private let captureQueue = DispatchQueue(label: "audio.recorder.capture")
     private(set) var isRecording = false
+    private(set) var lastRawRMS: Float = 0
+    private(set) var lastRawPeak: Float = 0
 
     /// UID выбранного микрофона. Пусто = системный по умолчанию.
     var microphoneUID: String = ""
@@ -168,6 +170,8 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
 
         var result = sampleQueue.sync { capturedSamples }
         let (rms, peak) = AudioRecorder.levels(result)
+        lastRawRMS = rms
+        lastRawPeak = peak
         result = AudioRecorder.normalize(result, peak: peak)
         NSLog(
             "[Audio] Запись остановлена, сэмплов: \(result.count) (~\(String(format: "%.1f", Double(result.count) / AudioRecorder.targetSampleRate)) c) RMS=\(String(format: "%.4f", rms)) Peak=\(String(format: "%.3f", peak)) буферов=\(bufferCount)"

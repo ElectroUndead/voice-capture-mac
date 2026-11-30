@@ -194,6 +194,17 @@ func test_streaming_motion_settings() {
 
 test_streaming_motion_settings()
 
+func test_silence_gate_uses_raw_levels() {
+    expect(SilenceGate.isSilent(sampleCount: 1600, rawRMS: 0.001, rawPeak: 0.01), "short clip")
+    expect(SilenceGate.isSilent(sampleCount: 20000, rawRMS: 0.0001, rawPeak: 0.01), "raw rms floor")
+    expect(SilenceGate.isSilent(sampleCount: 20000, rawRMS: 0.001, rawPeak: 0.0005), "raw peak floor")
+    expect(!SilenceGate.isSilent(sampleCount: 32000, rawRMS: 0.002, rawPeak: 0.01), "real speech passes")
+    expect(SilenceGate.isSilent(sampleCount: 32000, rawRMS: 0.0002, rawPeak: 0.003), "boundary")
+}
+
+test_silence_gate_uses_raw_levels()
+
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

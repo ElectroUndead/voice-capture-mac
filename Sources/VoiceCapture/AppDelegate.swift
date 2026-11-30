@@ -361,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recordingStartedAt = nil
         endFluidLiveSession()
 
-        guard samples.count > 1600 else {  // < 0.1с — игнор
+        guard samples.count > SilenceGate.minimumSamples else {  // < 0.1с — игнор
             NSLog(
                 "[App] Слишком коротко (\(samples.count) сэмплов) — держите \(settings.hotkeyDisplayName) дольше"
             )
@@ -369,15 +369,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
-        // Фильтр тишины — иначе whisper галлюцинирует на пустом сигнале.
-        // Порог низкий (0.0015): сэмплы уже нормализованы, а встроенный микрофон
-        // MacBook через AVCaptureSession отдаёт очень тихий поток.
-        let (rms, peak) = AudioRecorder.levels(samples)
+        // Фильтр тишины проверяет СЫРОЙ уровень до нормализации: normalize()
+        // усиливает тихий микрофон в 60 раз, поэтому старый RMS после
+        // нормализации пропускал «Okay.» на почти пустом сигнале.
+        let rms = recorder.lastRawRMS
+        let peak = recorder.lastRawPeak
+        VCLog.audio.info("raw rms=\(rms, format: .fixed(precision: 4)) peak=\(peak, format: .fixed(precision: 3)) samples=\(samples.count)")
         NSLog(
-            "[App] К распознаванию: \(samples.count) сэмплов, RMS=\(String(format: "%.4f", rms)) Peak=\(String(format: "%.3f", peak))"
+            "[App] К распознаванию: \(samples.count) сэмплов, сырой RMS=\(String(format: "%.4f", rms)) Peak=\(String(format: "%.3f", peak))"
         )
-        guard rms > 0.0015 else {
-            NSLog("[App] Тишина (RMS=\(rms)) — пропуск")
+        guard !SilenceGate.isSilent(sampleCount: samples.count, rawRMS: rms, rawPeak: peak) else {
+            NSLog("[App] Тишина/слабый сигнал (RMS=\(rms), Peak=\(peak)) — пропуск")
             statusUI.show(.error(ErrorGuidance.message("Тишина — ничего не сказано")))
             return
         }
