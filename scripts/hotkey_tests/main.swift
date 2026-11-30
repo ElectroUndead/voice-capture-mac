@@ -234,6 +234,15 @@ func test_ux_followup_pure_helpers() {
 
 test_ux_followup_pure_helpers()
 
+
+func test_live_text_muted_markers() {
+    expect(LiveTextTail.mutedRanges(in: "a …").count == 1, "one live marker")
+    expect(LiveTextTail.mutedRanges(in: "…\nc\nd …").count == 2, "truncation and live markers")
+    expect(LiveTextTail.mutedRanges(in: "Слушаю…").isEmpty, "empty hint has no marker")
+}
+
+test_live_text_muted_markers()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

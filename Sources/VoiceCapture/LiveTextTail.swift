@@ -10,4 +10,12 @@ enum LiveTextTail {
         if lines.count > maxLines { result = "…\n" + result }
         return result + " …"
     }
+
+    /// Позиции служебных маркеров, которые показываем приглушённо.
+    static func mutedRanges(in text: String) -> [(location: Int, length: Int)] {
+        var result: [(location: Int, length: Int)] = []
+        if text.hasPrefix("…\n") { result.append((0, 2)) }
+        if text.hasSuffix(" …") { result.append((max(0, text.count - 2), 2)) }
+        return result
+    }
 }
