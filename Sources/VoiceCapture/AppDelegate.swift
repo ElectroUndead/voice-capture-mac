@@ -787,6 +787,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusUI.show(.error(ErrorGuidance.message("Пустой результат")))
             return
         }
+        if HallucinationFilter.shouldDiscard(
+            text: text, duration: lastRecordingDuration
+        ) {
+            isProcessing = false
+            addCurrentResultAsTodo = false
+            translateCurrentResult = false
+            NSLog("[App] Короткий filler-результат (\(text)) — пропуск")
+            statusUI.show(
+                .error(
+                    ErrorGuidance.message(
+                        "Слишком коротко — держите \(settings.hotkeyDisplayName) дольше"
+                    )))
+            return
+        }
         if let source = source {
             NSLog("[App] РЕЗУЛЬТАТ (\(source)): \(text)")
         } else {
