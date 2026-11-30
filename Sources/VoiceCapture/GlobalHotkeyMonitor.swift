@@ -45,6 +45,8 @@ final class GlobalHotkeyMonitor {
         self.stateMachine = HotkeyStateMachine(configuration: Self.configuration(from: settings))
     }
 
+    private var configuration: HotkeyConfiguration { Self.configuration(from: settings) }
+
     var diagnosticSummary: String {
         HotkeyMonitorDiagnostics(
             mode: mode,
@@ -113,13 +115,21 @@ final class GlobalHotkeyMonitor {
             let tap = CGEvent.tapCreate(
                 tap: .cgSessionEventTap,
                 place: .headInsertEventTap,
-                options: .listenOnly,
+                options: .defaultTap,
                 eventsOfInterest: CGEventMask(mask),
                 callback: { _, type, event, refcon in
                     guard let refcon else { return Unmanaged.passUnretained(event) }
                     let monitor = Unmanaged<GlobalHotkeyMonitor>.fromOpaque(refcon)
                         .takeUnretainedValue()
                     monitor.handleTapEvent(type: type, event: event)
+                    let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
+                    if (type == .keyDown || type == .keyUp),
+                       HotkeyEventFilter.shouldSwallow(
+                           keyCode: keyCode,
+                           flags: event.flags,
+                           configuration: monitor.configuration) {
+                        return nil
+                    }
                     return Unmanaged.passUnretained(event)
                 },
                 userInfo: refcon)

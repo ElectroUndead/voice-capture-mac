@@ -267,6 +267,22 @@ func test_hallucination_filter_discards_short_fillers() {
 
 test_hallucination_filter_discards_short_fillers()
 
+
+func test_hotkey_events_are_swallowed_only_for_combo() {
+    let cfg = HotkeyConfiguration(keyCode: 14, requiresCommand: true, requiresControl: true,
+                                  requiresOption: false, requiresShift: false)
+    expect(HotkeyEventFilter.shouldSwallow(keyCode: 14, flags: [.maskCommand, .maskControl], configuration: cfg),
+           "combo key swallowed")
+    expect(!HotkeyEventFilter.shouldSwallow(keyCode: 16, flags: [.maskCommand, .maskControl], configuration: cfg),
+           "other key passes")
+    expect(!HotkeyEventFilter.shouldSwallow(keyCode: 14, flags: [.maskCommand], configuration: cfg),
+           "missing control passes")
+    expect(HotkeyEventFilter.shouldSwallow(keyCode: 14, flags: [.maskCommand, .maskControl, .maskAlternate], configuration: cfg),
+           "extra option still swallowed")
+}
+
+test_hotkey_events_are_swallowed_only_for_combo()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
