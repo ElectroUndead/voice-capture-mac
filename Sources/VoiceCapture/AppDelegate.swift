@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var addCurrentResultAsTodo = false
 
     private var isProcessing = false
+    private var historyCycleIndex: Int?
     /// Фиксируется при отпускании основного хоткея: Option должен был удерживаться до конца.
     private var translateCurrentResult = false
     private var recordingStartedAt: Date?
@@ -211,8 +212,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let info = NSMenuItem(
-            title: "Запись: зажмите \(settings.hotkeyDisplayName) и говорите", action: nil,
-            keyEquivalent: "")
+            title: MenuModeLabel.title(
+                base: "Запись: зажмите \(settings.hotkeyDisplayName) и говорите",
+                targetName: settings.translationTarget.displayName,
+                todoEnabled: settings.todoEnabled),
+            action: nil, keyEquivalent: "")
         info.isEnabled = false
         menu.addItem(info)
 
@@ -229,6 +233,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pasteLast.target = self
         pasteLast.isEnabled = HistoryMenuSupport.lastText(history.entries.map(\.text)) != nil
         menu.addItem(pasteLast)
+        let pastePrevious = NSMenuItem(
+            title: "Вставить предыдущее", action: #selector(pastePreviousHistory), keyEquivalent: "")
+        pastePrevious.target = self
+        pastePrevious.isEnabled = history.entries.count > 1
+        menu.addItem(pastePrevious)
 
         // --- История (подменю) ---
         let historyItem = NSMenuItem(title: "История", action: nil, keyEquivalent: "")
@@ -264,6 +273,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSMenuItem(title: "Настройки…", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(
             NSMenuItem(title: "Папка моделей…", action: #selector(openModels), keyEquivalent: ""))
+        let downloadModelItem = NSMenuItem(
+            title: "Скачать модель…", action: #selector(downloadModel), keyEquivalent: "")
+        downloadModelItem.target = self
+        menu.addItem(downloadModelItem)
+        let microphoneItem = NSMenuItem(title: "Микрофон", action: nil, keyEquivalent: "")
+        let microphoneSub = NSMenu()
+        let devices = AudioRecorder.availableInputDevices()
+        if devices.isEmpty {
+            let empty = NSMenuItem(title: "Нет устройств", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            microphoneSub.addItem(empty)
+        } else {
+            for device in devices {
+                let deviceItem = NSMenuItem(
+                    title: MicrophoneMenuSupport.title(
+                        name: device.name, uid: device.uid, selectedUID: settings.microphoneUID),
+                    action: #selector(selectMicrophone(_:)), keyEquivalent: "")
+                deviceItem.target = self
+                deviceItem.representedObject = device.uid
+                microphoneSub.addItem(deviceItem)
+            }
+            microphoneSub.addItem(.separator())
+        }
+        let defaultItem = NSMenuItem(
+            title: MicrophoneMenuSupport.title(
+                name: "Системный по умолчанию", uid: "", selectedUID: settings.microphoneUID),
+            action: #selector(selectMicrophone(_:)), keyEquivalent: "")
+        defaultItem.target = self
+        defaultItem.representedObject = ""
+        microphoneSub.addItem(defaultItem)
+        microphoneItem.submenu = microphoneSub
+        menu.addItem(microphoneItem)
         if settings.backend == .fluidAudio, FluidAudioRecognizer.isModelDownloaded {
             menu.addItem(
                 NSMenuItem(
@@ -274,11 +315,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSMenuItem(
                 title: "Проверить доступ (Accessibility)", action: #selector(checkAccessibility),
                 keyEquivalent: ""))
+        let restartHotkeys = NSMenuItem(
+            title: "Перезапустить монитор хоткея", action: #selector(restartHotkeyMonitor),
+            keyEquivalent: "")
+        restartHotkeys.target = self
+        menu.addItem(restartHotkeys)
         let checkUpdates = NSMenuItem(
             title: "Проверить обновления…", action: #selector(checkUpdates), keyEquivalent: "")
         checkUpdates.target = self
         menu.addItem(checkUpdates)
         menu.addItem(.separator())
+        let guideItem = NSMenuItem(
+            title: "Как пользоваться", action: #selector(showUsageGuide), keyEquivalent: "")
+        guideItem.target = self
+        menu.addItem(guideItem)
         let copyDiagnosticsItem = NSMenuItem(
             title: "Скопировать диагностику", action: #selector(copyDiagnostics), keyEquivalent: "")
         copyDiagnosticsItem.target = self
@@ -313,7 +363,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Recording flow
 
     private func startRecording() {
-        guard !isProcessing else { return }
+        guard !isProcessing else {
+            statusUI.show(.error(ErrorGuidance.message(BusyNotice.message)))
+            return
+        }
         guard !recorder.isRecording else { return }
 
         translateCurrentResult = false
@@ -747,6 +800,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             isProcessing = false
             TodoStore.shared.add(text)
             history.add(text: text, source: source ?? "")
+            historyCycleIndex = nil
             statusUI.show(.done("📝 В дела: \(text)"))
             return
         }
@@ -763,6 +817,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSLog("[Translation] macOS < 15 — исходный русский текст оставлен в буфере")
             clipboard.copy(text)
             history.add(text: text, source: source ?? "")
+            historyCycleIndex = nil
             return
         }
 
@@ -785,6 +840,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // Русский исходник не теряем: он остаётся в буфере и истории.
                 self.clipboard.copy(text)
                 self.history.add(text: text, source: source ?? "")
+            historyCycleIndex = nil
             }
         }
     }
@@ -793,6 +849,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         isProcessing = false
         clipboard.copy(text)
         history.add(text: text, source: source ?? "")
+            historyCycleIndex = nil
         statusUI.show(.done(text))
         if settings.autoPaste {
             let duration = lastRecordingDuration
@@ -1042,9 +1099,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func pasteLastHistory() {
         guard let text = HistoryMenuSupport.lastText(history.entries.map(\.text)) else { return }
+        historyCycleIndex = history.entries.count - 1
         clipboard.copy(text)
         waitForModifiersReleasedThenPaste()
         statusUI.show(.done("Вставлено"))
+    }
+
+    @objc private func pastePreviousHistory() {
+        guard let index = HistoryCycle.nextIndex(
+            current: historyCycleIndex, count: history.entries.count) else { return }
+        historyCycleIndex = index
+        let text = history.entries[index].text
+        clipboard.copy(text)
+        waitForModifiersReleasedThenPaste()
+        statusUI.show(.done("Вставлено \(index + 1)/\(history.entries.count)"))
+    }
+
+    @objc private func selectMicrophone(_ sender: NSMenuItem) {
+        let uid = sender.representedObject as? String ?? ""
+        settings.microphoneUID = uid
+        recorder.microphoneUID = uid
+        settings.save()
+        statusUI.show(.done(uid.isEmpty ? "Микрофон: по умолчанию" : "Микрофон выбран"))
+    }
+
+    @objc private func downloadModel() {
+        openSettings()
+    }
+
+    @objc private func showUsageGuide() {
+        let alert = NSAlert()
+        alert.messageText = "Как пользоваться VoiceCapture"
+        alert.informativeText = UsageGuide.text
+        alert.addButton(withTitle: "Понятно")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    @objc private func restartHotkeyMonitor() {
+        hotkeys.stop()
+        hotkeys.start()
+        statusUI.show(.done("Монитор хоткея перезапущен"))
     }
 
     @objc private func copyHistoryEntry(_ sender: NSMenuItem) {

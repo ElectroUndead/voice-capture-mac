@@ -205,6 +205,35 @@ func test_silence_gate_uses_raw_levels() {
 test_silence_gate_uses_raw_levels()
 
 
+
+func test_ux_followup_pure_helpers() {
+    expect(HistoryCycle.nextIndex(current: nil, count: 3) == 2, "history starts at newest")
+    expect(HistoryCycle.nextIndex(current: 2, count: 3) == 1, "history steps back")
+    expect(HistoryCycle.nextIndex(current: 0, count: 3) == 2, "history wraps")
+    expect(HistoryCycle.nextIndex(current: nil, count: 0) == nil, "empty history")
+    expect(UsageGuide.text.contains("зажмите"), "usage guide has hold step")
+    expect(UsageGuide.text.contains("отпустите"), "usage guide has release step")
+    expect(
+        MenuModeLabel.title(base: "Запись", targetName: "English", todoEnabled: true)
+            == "Запись · ⌥ перевод → English · ⇧ todo",
+        "mode label with todo")
+    expect(
+        MenuModeLabel.title(base: "Запись", targetName: "English", todoEnabled: false)
+            == "Запись · ⌥ перевод → English",
+        "mode label without todo")
+    expect(BusyNotice.message == "Ещё обрабатываю → Подождите", "busy notice")
+    expect(
+        MicrophoneMenuSupport.title(name: "MacBook Air Microphone", uid: "dev1", selectedUID: "dev1")
+            .hasPrefix("✓ "),
+        "selected microphone")
+    expect(
+        !MicrophoneMenuSupport.title(name: "MacBook Air Microphone", uid: "dev1", selectedUID: "")
+            .hasPrefix("✓ "),
+        "default microphone")
+}
+
+test_ux_followup_pure_helpers()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
