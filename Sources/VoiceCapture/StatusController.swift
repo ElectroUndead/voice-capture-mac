@@ -141,8 +141,9 @@ final class StatusController {
         let rightInset: CGFloat = 16
         let verticalInset: CGFloat = 14
         let minimumWindowHeight: CGFloat = 64
+        let maximumWindowHeight: CGFloat = 176
         let textWidth = windowWidth - horizontalTextInset - rightInset
-        let displayedText = text.isEmpty ? "Слушаю…" : text
+        let displayedText = LiveTextTail.displayText(text)
 
         label.isHidden = true
         liveTextView.isHidden = false
@@ -168,12 +169,12 @@ final class StatusController {
             20
         )
 
-        // Ограничения по высоте нет: окно всегда вмещает весь распознанный текст.
-        let windowHeight = max(
-            minimumWindowHeight,
-            measuredTextHeight + verticalInset * 2
+        // Длинную запись показываем «хвостом», чтобы окно не закрывало экран.
+        let windowHeight = min(
+            maximumWindowHeight,
+            max(minimumWindowHeight, measuredTextHeight + verticalInset * 2)
         )
-        let textHeight = measuredTextHeight
+        let textHeight = min(measuredTextHeight, windowHeight - verticalInset * 2)
 
         setWindowSize(width: windowWidth, height: windowHeight)
         liveTextView.frame = NSRect(
@@ -182,6 +183,8 @@ final class StatusController {
             width: textWidth,
             height: textHeight
         )
+
+        liveTextView.scrollToEndOfDocument(nil)
 
         // Точка остаётся у первой строки, когда окно становится многострочным.
         dot.frame.origin.y = liveTextView.frame.maxY - 16
