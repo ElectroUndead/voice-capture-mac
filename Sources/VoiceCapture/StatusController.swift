@@ -179,13 +179,7 @@ final class StatusController {
 
         label.isHidden = true
         liveTextView.isHidden = false
-        let attributed = NSMutableAttributedString(string: displayedText)
-        let muted = NSColor.white.withAlphaComponent(0.55)
-        for range in LiveTextTail.mutedRanges(in: displayedText) {
-            attributed.addAttribute(
-                .foregroundColor, value: muted,
-                range: NSRange(location: range.location, length: range.length))
-        }
+        let attributed = StreamingTextStyle.attributed(displayedText)
         liveTextView.textStorage?.setAttributedString(attributed)
         liveTextView.frame = NSRect(
             x: horizontalTextInset,

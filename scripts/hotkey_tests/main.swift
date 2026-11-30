@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
@@ -242,6 +243,20 @@ func test_live_text_muted_markers() {
 }
 
 test_live_text_muted_markers()
+
+
+func test_streaming_text_style_keeps_white_base() {
+    let styled = StreamingTextStyle.attributed("a …")
+    var firstColor: NSColor?
+    styled.enumerateAttribute(
+        .foregroundColor, in: NSRange(location: 0, length: styled.length), options: []
+    ) { value, range, _ in
+        if range.location == 0 { firstColor = value as? NSColor }
+    }
+    expect(firstColor?.isEqual(NSColor.white) == true, "base streaming text stays white")
+}
+
+test_streaming_text_style_keeps_white_base()
 
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")

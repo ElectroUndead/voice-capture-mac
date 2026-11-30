@@ -12,9 +12,11 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/LongRecordingPrompt.swift" \
   "$ROOT/Sources/VoiceCapture/FirstRunHint.swift" \
   "$ROOT/Sources/VoiceCapture/LiveTextTail.swift" \
+  "$ROOT/Sources/VoiceCapture/StreamingTextStyle.swift" \
   "$ROOT/Sources/VoiceCapture/StreamingMotion.swift" \
   "$ROOT/Sources/VoiceCapture/SilenceGate.swift" \
   "$ROOT/Sources/VoiceCapture/UxFollowupSupport.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
+  -framework AppKit \
   -o "$OUT"
 "$OUT"
