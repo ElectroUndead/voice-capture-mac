@@ -283,6 +283,30 @@ func test_hotkey_events_are_swallowed_only_for_combo() {
 
 test_hotkey_events_are_swallowed_only_for_combo()
 
+
+func test_hotkey_event_snapshot_prefers_event_flags() {
+    let cmd: CGEventFlags = [.maskCommand]
+    let down = HotkeyEventSnapshot.make(
+        eventFlags: cmd, eventKeyCode: 14, type: .keyDown,
+        configuredKeyCode: 14, sourceKeyHeld: false)
+    expect(down.flags == cmd, "event flags used")
+    expect(down.keyHeld, "keyDown of hotkey counts as held even when tap swallows it")
+    let up = HotkeyEventSnapshot.make(
+        eventFlags: cmd, eventKeyCode: 14, type: .keyUp,
+        configuredKeyCode: 14, sourceKeyHeld: true)
+    expect(!up.keyHeld, "keyUp of hotkey releases")
+    let other = HotkeyEventSnapshot.make(
+        eventFlags: cmd, eventKeyCode: 0, type: .keyDown,
+        configuredKeyCode: 14, sourceKeyHeld: true)
+    expect(other.keyHeld, "unrelated keydown preserves held state")
+    let flagsChanged = HotkeyEventSnapshot.make(
+        eventFlags: cmd, eventKeyCode: 14, type: .flagsChanged,
+        configuredKeyCode: 14, sourceKeyHeld: true)
+    expect(flagsChanged.keyHeld, "flagsChanged preserves held state")
+}
+
+test_hotkey_event_snapshot_prefers_event_flags()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

@@ -184,7 +184,14 @@ final class GlobalHotkeyMonitor {
         guard type == .flagsChanged || type == .keyDown || type == .keyUp else { return }
         // Состояние читается из CGEventSource на каждом событии: данные самой
         // очереди событий могут быть просрочены после пропущенного события.
-        let snapshot = freshSnapshot()
+        let sourceKeyHeld = settings.hotkeyKeyCode < 0 || CGEventSource.keyState(
+            .combinedSessionState, key: CGKeyCode(settings.hotkeyKeyCode))
+        let snapshot = HotkeyEventSnapshot.make(
+            eventFlags: event.flags,
+            eventKeyCode: Int(event.getIntegerValueField(.keyboardEventKeycode)),
+            type: type,
+            configuredKeyCode: settings.hotkeyKeyCode,
+            sourceKeyHeld: sourceKeyHeld)
         DispatchQueue.main.async { [weak self] in
             self?.apply(snapshot, generation: eventGeneration)
         }
