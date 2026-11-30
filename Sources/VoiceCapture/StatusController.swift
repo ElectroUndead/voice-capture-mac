@@ -173,9 +173,9 @@ final class StatusController {
         let rightInset: CGFloat = 16
         let verticalInset: CGFloat = 14
         let minimumWindowHeight: CGFloat = 64
-        let maximumWindowHeight: CGFloat = 176
+        let maximumWindowHeight: CGFloat = 360
         let textWidth = windowWidth - horizontalTextInset - rightInset
-        let displayedText = LiveTextTail.displayText(text)
+        let displayedText = LiveTextTail.displayText(text, maxLines: 14)
 
         label.isHidden = true
         liveTextView.isHidden = false
