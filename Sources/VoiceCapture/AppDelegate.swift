@@ -165,22 +165,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = statusItem.button {
-            if let url = Bundle.main.url(forResource: "StatusIcon", withExtension: "png"),
-               let image = NSImage(contentsOf: url) {
-                image.isTemplate = true
-                image.size = NSSize(width: 18, height: 18)
-                button.image = image
-            } else {
-                button.image = NSImage(
-                    systemSymbolName: "mic.fill", accessibilityDescription: "VoiceCapture")
-                button.image?.isTemplate = true
-            }
-        }
+        setMenuBarIcon(active: false)
 
         let menu = NSMenu()
         menu.delegate = self  // меню перестраивается при каждом открытии (счётчики/история динамические)
         statusItem.menu = menu
+    }
+
+    private func setMenuBarIcon(active: Bool) {
+        guard let button = statusItem.button else { return }
+        let resource = active ? "StatusIconActive" : "StatusIcon"
+        if let url = Bundle.main.url(forResource: resource, withExtension: "png"),
+           let image = NSImage(contentsOf: url) {
+            image.isTemplate = !active
+            image.size = NSSize(width: 18, height: 18)
+            button.image = image
+        } else {
+            button.image = NSImage(
+                systemSymbolName: "mic.fill", accessibilityDescription: "VoiceCapture")
+            button.image?.isTemplate = true
+        }
     }
 
     /// Перестраиваем меню при каждом открытии — счётчики и история актуальны.
@@ -334,6 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if useFluidAudio {
                 beginFluidLiveSession()
             }
+            setMenuBarIcon(active: true)
             statusUI.show(.recording)
             recordingStartedAt = Date()
             lastRecordingDuration = 0
@@ -341,12 +346,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if useFluidAudio {
                 endFluidLiveSession()
             }
+            setMenuBarIcon(active: false)
             statusUI.show(.error(ErrorGuidance.message("Не удалось начать запись")))
         }
     }
 
     private func stopRecordingAndProcess(shouldTranslate: Bool, asTodo: Bool) {
         guard recorder.isRecording else { return }
+        setMenuBarIcon(active: false)
         translateCurrentResult = shouldTranslate
         addCurrentResultAsTodo = asTodo
         let samples = recorder.stop()
