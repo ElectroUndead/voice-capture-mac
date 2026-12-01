@@ -110,11 +110,15 @@ app.setActivationPolicy(.accessory)
 // Работает при ЛЮБОМ способе запуска (.app, прямой бинарь, swift run),
 // в отличие от проверки по bundleIdentifier.
 // Два процесса конкурировали бы за хоткей и слали бы Cmd+V дважды.
-let lockPath = NSTemporaryDirectory() + "voicecapture.lock"
-let lockFD = open(lockPath, O_CREAT | O_RDWR, 0o644)
-if lockFD == -1 || flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
-    NSLog("[App] VoiceCapture уже запущен (lock занят) — выходим.")
-    exit(0)
+// STT-bridge не берёт замок: он не трогает хоткей и может работать рядом с приложением.
+var lockFD: Int32 = -1
+if SingleInstancePolicy.shouldAcquireLock(CommandLine.arguments) {
+    let lockPath = NSTemporaryDirectory() + "voicecapture.lock"
+    lockFD = open(lockPath, O_CREAT | O_RDWR, 0o644)
+    if lockFD == -1 || flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
+        NSLog("[App] VoiceCapture уже запущен (lock занят) — выходим.")
+        exit(0)
+    }
 }
 // lockFD держим открытым весь жизненный цикл процесса — замок снимется при выходе.
 

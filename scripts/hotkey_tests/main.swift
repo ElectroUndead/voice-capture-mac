@@ -326,6 +326,13 @@ func test_stt_bridge_http_request_parsing() {
 
 test_stt_bridge_http_request_parsing()
 
+func test_bridge_mode_skips_single_instance_lock() {
+    expect(SingleInstancePolicy.shouldAcquireLock([]), "normal app holds lock")
+    expect(!SingleInstancePolicy.shouldAcquireLock(["VoiceCapture", "--stt-bridge"]), "bridge skips lock")
+}
+
+test_bridge_mode_skips_single_instance_lock()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
