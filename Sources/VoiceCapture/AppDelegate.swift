@@ -1,8 +1,10 @@
 import AVFoundation
 import AppKit
+import Network
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settings = AppSettings.load()
+    private var sttListener: NWListener?
     private let history = RecognitionHistory.shared
 
     private var statusItem: NSStatusItem!
@@ -59,6 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var fluidPreviewPass = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--stt-bridge") {
+            startSttBridge()
+            return
+        }
+
         setupMenuBar()
         setupHotkeys()
         recorder.microphoneUID = settings.microphoneUID
@@ -1214,5 +1221,88 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         endFluidLiveSession()
         hotkeys.stop()
         NSApp.terminate(nil)
+    }
+
+
+    private func startSttBridge() {
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
+        guard let listener = try? NWListener(using: params, on: NWEndpoint.Port(rawValue: SttBridge.port)!) else {
+            VCLog.app.error("STT bridge listener failed")
+            return
+        }
+        sttListener = listener
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                VCLog.app.info("STT bridge listening on \(SttBridge.port)")
+            case .failed(let error):
+                VCLog.app.error("STT bridge failed: \(error.localizedDescription)")
+            default:
+                break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.handleSttConnection(connection)
+        }
+        listener.start(queue: DispatchQueue(label: "vc.stt.bridge"))
+    }
+
+    private func handleSttConnection(_ connection: NWConnection) {
+        connection.start(queue: DispatchQueue(label: "vc.stt.conn"))
+        var buffer = Data()
+
+        func read() {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
+                guard let self = self else { return }
+                if let data = data { buffer.append(data) }
+                if let error = error {
+                    VCLog.app.error("STT bridge read error: \(error.localizedDescription)")
+                    connection.cancel()
+                    return
+                }
+                if let request = SttBridge.parseRequest(buffer) {
+                    self.processStt(request: request, connection: connection)
+                } else if isComplete || buffer.count > (1 << 20) {
+                    connection.send(content: SttBridge.response(["error": "bad request"], status: 400),
+                                    completion: .contentProcessed { _ in connection.cancel() })
+                } else {
+                    read()
+                }
+            }
+        }
+        read()
+    }
+
+    private func processStt(request: SttBridge.HTTPRequest, connection: NWConnection) {
+        guard request.path.hasSuffix("/audio/transcriptions") else {
+            connection.send(content: SttBridge.response(["error": "not found"], status: 404),
+                            completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+        guard let contentType = request.headers["content-type"],
+              let boundary = SttBridge.boundary(from: contentType),
+              let audio = SttBridge.audioPart(from: request.body, boundary: boundary) else {
+            connection.send(content: SttBridge.response(["error": "missing audio"], status: 400),
+                            completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+        do {
+            let samples = try SttBridge.samples(from: audio)
+            let recognizer = gigaRecognizer(for: .gigaAMv4)
+            Task { @MainActor in
+                do {
+                    let text = try await recognizer.transcribe(samples: samples)
+                    connection.send(content: SttBridge.response(["text": text]),
+                                    completion: .contentProcessed { _ in connection.cancel() })
+                } catch {
+                    connection.send(content: SttBridge.response(["error": error.localizedDescription], status: 500),
+                                    completion: .contentProcessed { _ in connection.cancel() })
+                }
+            }
+        } catch {
+            connection.send(content: SttBridge.response(["error": error.localizedDescription], status: 400),
+                            completion: .contentProcessed { _ in connection.cancel() })
+        }
     }
 }

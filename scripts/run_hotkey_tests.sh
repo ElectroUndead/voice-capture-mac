@@ -19,6 +19,7 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/HotkeyEventFilter.swift" \
   "$ROOT/Sources/VoiceCapture/UxFollowupSupport.swift" \
   "$ROOT/Sources/VoiceCapture/HotkeyEventSnapshot.swift" \
+  "$ROOT/Sources/VoiceCapture/SttBridge.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -framework AppKit \
   -o "$OUT"

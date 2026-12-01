@@ -314,6 +314,18 @@ func test_hotkey_cancel_key_is_escape() {
 
 test_hotkey_cancel_key_is_escape()
 
+func test_stt_bridge_http_request_parsing() {
+    let raw = "POST /v1/audio/transcriptions HTTP/1.1\r\nContent-Length: 4\r\n\r\nabcd"
+    let request = SttBridge.parseRequest(Data(raw.utf8))
+    expect(request != nil, "stt request parsed")
+    expect(request?.method == "POST", "stt method")
+    expect(request?.path == "/v1/audio/transcriptions", "stt path")
+    expect(request?.body == Data("abcd".utf8), "stt body")
+    expect(SttBridge.port == 18099, "stt port")
+}
+
+test_stt_bridge_http_request_parsing()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {
