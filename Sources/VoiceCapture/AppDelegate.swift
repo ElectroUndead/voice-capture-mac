@@ -126,6 +126,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.hotkeys.stop()
             }
         }
+        // Второй запуск (клик по значку, `open -a`, ярлык): приложение уже работает,
+        // поэтому просто показываем настройки вместо второй копии.
+        DistributedNotificationCenter.default().addObserver(
+            forName: SingleInstancePolicy.showSettingsNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.openSettings()
+            }
+        }
         MainActor.assumeIsolated { Updater.shared.start() }
     }
 
@@ -1252,6 +1261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func restart() {
         // Перезапуск: запускаем новый экземпляр того же бинарника и завершаем текущий.
+        // Замок снимаем ДО запуска: иначе новая копия видит занятый lock и выходит,
+        // а после нашего выхода приложение остаётся закрытым.
+        InstanceLock.release()
         let bundleURL = Bundle.main.bundleURL
         let task = Process()
 

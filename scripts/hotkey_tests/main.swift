@@ -346,14 +346,27 @@ func test_local_server_compat_aliases_old_bridge() {
 
 test_local_server_compat_aliases_old_bridge()
 
-func test_bridge_mode_skips_single_instance_lock() {
-    expect(SingleInstancePolicy.shouldAcquireLock([]), "normal app holds lock")
+func test_instance_lock_lives_in_application_support_and_splits_roles() {
+    let home = URL(fileURLWithPath: "/Users/tester")
+    let gui = SingleInstancePolicy.lockPath(for: ["VoiceCapture"], homeDirectory: home)
+    let bridge = SingleInstancePolicy.lockPath(
+        for: ["VoiceCapture", LocalServerCompat.bridgeArgument], homeDirectory: home)
     expect(
-        !SingleInstancePolicy.shouldAcquireLock(["VoiceCapture", LocalServerCompat.bridgeArgument]),
-        "bridge skips lock")
+        gui == "/Users/tester/Library/Application Support/VoiceCapture/voicecapture.lock",
+        "gui lock lives in Application Support")
+    expect(
+        bridge ==
+            "/Users/tester/Library/Application Support/VoiceCapture/voicecapture-bridge.lock",
+        "bridge lock lives in Application Support")
+    expect(gui != bridge, "roles use different lock files, bridge can run beside the app")
+    expect(!gui.contains("var/folders"), "lock must not live in the per-session TMPDIR")
+    expect(SingleInstancePolicy.role([]) == .gui, "normal launch is the gui role")
+    expect(
+        SingleInstancePolicy.role(["VoiceCapture", LocalServerCompat.bridgeArgument]) == .bridge,
+        "bridge argument means bridge role")
 }
 
-test_bridge_mode_skips_single_instance_lock()
+test_instance_lock_lives_in_application_support_and_splits_roles()
 
 run_fn_tests()
 

@@ -110,17 +110,26 @@ app.setActivationPolicy(.accessory)
 // Работает при ЛЮБОМ способе запуска (.app, прямой бинарь, swift run),
 // в отличие от проверки по bundleIdentifier.
 // Два процесса конкурировали бы за хоткей и слали бы Cmd+V дважды.
-// STT-bridge не берёт замок: он не трогает хоткей и может работать рядом с приложением.
-var lockFD: Int32 = -1
-if SingleInstancePolicy.shouldAcquireLock(CommandLine.arguments) {
-    let lockPath = NSTemporaryDirectory() + "voicecapture.lock"
-    lockFD = open(lockPath, O_CREAT | O_RDWR, 0o644)
-    if lockFD == -1 || flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
-        NSLog("[App] VoiceCapture уже запущен (lock занят) — выходим.")
-        exit(0)
+// Замок лежит в Application Support (а не в NSTemporaryDirectory()), потому что у разных
+// способов запуска временная папка может отличаться — два процесса брали разные файлы.
+// У STT-моста свой замок: он живёт рядом с приложением, но второй мост не нужен.
+let lockPath = SingleInstancePolicy.lockPath(for: CommandLine.arguments)
+if !InstanceLock.acquire(path: lockPath) {
+    if SingleInstancePolicy.role(CommandLine.arguments) == .gui {
+        // Второй клик по значку: просим уже запущенное приложение показать настройки
+        // и выходим. Иначе пользователь жмёт ещё и ещё, а на экране ничего не меняется.
+        // Небольшая пауза перед выходом: распределённое уведомление доставляется
+        // через distnoted асинхронно, и процесс может умереть раньше доставки.
+        SingleInstancePolicy.activateRunningInstance()
+        SingleInstancePolicy.notifyRunningInstance()
+        NSLog("[App] VoiceCapture уже запущен — просим показать настройки, выходим.")
+        usleep(400_000)
+    } else {
+        NSLog("[App] STT-мост уже запущен (lock занят) — выходим.")
     }
+    exit(0)
 }
-// lockFD держим открытым весь жизненный цикл процесса — замок снимется при выходе.
+// Замок держим открытым весь жизненный цикл процесса — снимется при выходе.
 
 let delegate = AppDelegate()
 app.delegate = delegate
