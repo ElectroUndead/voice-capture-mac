@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 /// Какой экземпляр приложения запускается: обычное приложение или headless STT-мост.
 enum InstanceRole: Equatable {
@@ -50,5 +51,14 @@ enum SingleInstancePolicy {
     static func notifyRunningInstance() {
         DistributedNotificationCenter.default().postNotificationName(
             showSettingsNotification, object: nil, userInfo: nil, deliverImmediately: true)
+    }
+
+    /// Поднимает уже запущенное приложение на передний план (без запуска новой копии).
+    static func activateRunningInstance() {
+        let current = ProcessInfo.processInfo.processIdentifier
+        let apps = NSRunningApplication.runningApplications(
+            withBundleIdentifier: "com.ivol.voicecapture"
+        ).filter { $0.processIdentifier != current }
+        apps.first?.activate(options: [.activateAllWindows])
     }
 }

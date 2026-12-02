@@ -118,8 +118,12 @@ if !InstanceLock.acquire(path: lockPath) {
     if SingleInstancePolicy.role(CommandLine.arguments) == .gui {
         // Второй клик по значку: просим уже запущенное приложение показать настройки
         // и выходим. Иначе пользователь жмёт ещё и ещё, а на экране ничего не меняется.
+        // Небольшая пауза перед выходом: распределённое уведомление доставляется
+        // через distnoted асинхронно, и процесс может умереть раньше доставки.
+        SingleInstancePolicy.activateRunningInstance()
         SingleInstancePolicy.notifyRunningInstance()
         NSLog("[App] VoiceCapture уже запущен — просим показать настройки, выходим.")
+        usleep(400_000)
     } else {
         NSLog("[App] STT-мост уже запущен (lock занят) — выходим.")
     }
