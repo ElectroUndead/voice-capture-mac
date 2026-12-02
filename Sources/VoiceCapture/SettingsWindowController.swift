@@ -25,6 +25,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
     private let serverEnabledCheck = NSButton(
         checkboxWithTitle: "Сервер распознавания для других приложений", target: nil, action: nil)
     private let serverPortField = NSTextField()
+    private let fnLayoutCheck = NSButton(
+        checkboxWithTitle: "Переключение раскладки по Fn (🌐)", target: nil, action: nil)
+    private let fnIndicatorCheck = NSButton(
+        checkboxWithTitle: "Скрывать системный индикатор языка у курсора", target: nil, action: nil)
 
     private let hotkeyField = NSTextField(labelWithString: "")
     private let hotkeyChangeButton = NSButton(title: "Изменить", target: nil, action: nil)
@@ -55,7 +59,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         self.pendingWhisperModelID = settings.localModel
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 830),
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 910),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -73,7 +77,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
     private func buildUI() {
         guard let content = window?.contentView else { return }
 
-        var y: CGFloat = 780
+        var y: CGFloat = 860
 
         func addRow(_ title: String, _ control: NSView, height: CGFloat = 26) {
             let label = NSTextField(labelWithString: title)
@@ -208,6 +212,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         content.addSubview(delayHint)
         y -= 14
 
+        fnLayoutCheck.frame = NSRect(x: 180, y: y, width: 320, height: 24)
+        fnLayoutCheck.toolTip =
+            "Одиночное нажатие Fn / 🌐 переключает раскладку. Fn + стрелки, Delete и F-клавиши продолжают работать. Действие Fn на время работы ставится в «Ничего не делать» и возвращается при выключении."
+        content.addSubview(fnLayoutCheck)
+        y -= 30
+
+        fnIndicatorCheck.frame = NSRect(x: 200, y: y, width: 300, height: 24)
+        fnIndicatorCheck.toolTip =
+            "Скрывает системный значок языка у курсора, чтобы не мешал. Исходное значение возвращается при выключении."
+        content.addSubview(fnIndicatorCheck)
+        y -= 34
+
         let hotkeyLabel = NSTextField(labelWithString: "Хоткей записи:")
         hotkeyLabel.frame = NSRect(x: 20, y: y, width: 150, height: 24)
         hotkeyLabel.alignment = .right
@@ -295,6 +311,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         localDelayField.stringValue = String(format: "%g", settings.localStartDelay)
         serverEnabledCheck.state = settings.localServerEnabled ? .on : .off
         serverPortField.stringValue = String(settings.localServerPort)
+        fnLayoutCheck.state = settings.fnLayoutSwitching ? .on : .off
+        fnIndicatorCheck.state = settings.fnHideLanguageIndicator ? .on : .off
         updateHotkeyDisplay()
         updateEnabled()
         updateModelStatus()
@@ -819,6 +837,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         settings.autoPaste = autoPasteCheck.state == .on
         settings.todoEnabled = todoEnabledCheck.state == .on
         settings.localServerEnabled = serverEnabledCheck.state == .on
+        settings.fnLayoutSwitching = fnLayoutCheck.state == .on
+        settings.fnHideLanguageIndicator = fnIndicatorCheck.state == .on
         if let port = Int(serverPortField.stringValue.trimmingCharacters(in: .whitespaces)),
             (1024...65535).contains(port)
         {

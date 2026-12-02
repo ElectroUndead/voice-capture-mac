@@ -21,6 +21,13 @@ swiftc -O \
   "$ROOT/Sources/VoiceCapture/HotkeyEventSnapshot.swift" \
   "$ROOT/Sources/VoiceCapture/LocalServerCompat.swift" \
   "$ROOT/Sources/VoiceCapture/SingleInstancePolicy.swift" \
+  "$ROOT/Sources/VoiceCapture/FnTap.swift" \
+  "$ROOT/Sources/VoiceCapture/FnSettingsAccess.swift" \
+  "$ROOT/Sources/VoiceCapture/FnSettingsSnapshot.swift" \
+  "$ROOT/Sources/VoiceCapture/SystemFnAction.swift" \
+  "$ROOT/Sources/VoiceCapture/IndicatorPreference.swift" \
+  "$ROOT/Sources/VoiceCapture/SystemLanguageIndicator.swift" \
+  "$ROOT/scripts/hotkey_tests/fn_layout_tests.swift" \
   "$ROOT/scripts/hotkey_tests/main.swift" \
   -framework AppKit \
   -o "$OUT"

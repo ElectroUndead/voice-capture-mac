@@ -60,6 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }()
     private var serverWhisper: LocalWhisperRecognizer?
     private var serverWhisperKey: String?
+    /// Переключение раскладки одиночным tap Fn / 🌐 (логика портирована из Normal-Switcher).
+    private let fnSwitcher = FnLayoutSwitcher()
     private var liveBackend: RecognitionBackend = .fluidAudio
     private var liveTask: Task<Void, Never>?
     private var gigaFinalTask: Task<Void, Never>?
@@ -110,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Прогрев модели в фоне, чтобы первое распознавание не ждало загрузки 3 ГБ.
         prewarmRecognizer()
         applyLocalServerSettings()
+        // Хвосты прошлого падения (действие Fn, индикатор языка) — до включения по настройке.
+        fnSwitcher.restoreLeftovers()
+        applyFnLayoutSettings()
 
         // Daily update check against GitHub Releases.
         NotificationCenter.default.addObserver(
@@ -231,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         todoItem.target = self
         menu.addItem(todoItem)
         menu.addItem(localServerMenuItem())
+        menu.addItem(fnLayoutMenuItem())
         if let url = localServer.baseURL {
             let copy = NSMenuItem(
                 title: "Скопировать адрес сервера (\(url))", action: #selector(copyServerURL),
@@ -1013,6 +1019,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.statusUI.setTodoMode(false)
                 }
                 self.applyLocalServerSettings()
+                self.applyFnLayoutSettings()
                 // Настройки изменились — сбрасываем кэш распознавателя (модель/язык могли поменяться).
                 self.cachedRecognizer = nil
                 self.cachedRecognizerKey = nil
@@ -1294,8 +1301,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return r
     }
 
+    // MARK: - Fn / 🌐 layout switching
+
+    /// Приводит переключение раскладки в соответствие с настройками.
+    /// Восстановление хвостов прошлого падения делаем один раз при запуске.
+    private func applyFnLayoutSettings() {
+        if settings.fnLayoutSwitching {
+            fnSwitcher.enable(hideIndicator: settings.fnHideLanguageIndicator)
+        } else {
+            fnSwitcher.disable()
+        }
+    }
+
+    private func fnLayoutMenuItem() -> NSMenuItem {
+        let title: String
+        switch fnSwitcher.state {
+        case .on:
+            let layout = fnSwitcher.currentLayout.map { " (\($0))" } ?? ""
+            title = "Раскладка по Fn: включено\(layout)"
+        case .failed(let message):
+            title = "Раскладка по Fn: ошибка — \(message)"
+        case .off:
+            title = "Раскладка по Fn: выключено"
+        }
+        let item = NSMenuItem(
+            title: title, action: #selector(toggleFnLayoutSwitching), keyEquivalent: "")
+        item.target = self
+        item.state = settings.fnLayoutSwitching ? .on : .off
+        item.toolTip =
+            "Одиночное нажатие Fn / 🌐 переключает раскладку. Fn + стрелки, Delete и F-клавиши работают как обычно."
+        return item
+    }
+
+    @objc private func toggleFnLayoutSwitching() {
+        settings.fnLayoutSwitching.toggle()
+        settings.save()
+        applyFnLayoutSettings()
+    }
+
     @objc private func quit() {
         localServer.stop()
+        fnSwitcher.shutdown()
         endFluidLiveSession()
         hotkeys.stop()
         NSApp.terminate(nil)
