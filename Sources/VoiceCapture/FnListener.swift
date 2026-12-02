@@ -69,13 +69,17 @@ final class FnListener {
                 let ok = catalog.choose(destination)
                 let after = catalog.selectedID() ?? "?"
                 let known = catalog.layouts().map(\.id).joined(separator: ", ")
+                let line = "chose=\(destination) ok=\(ok) was=\(before) now=\(after) known=[\(known)]\n"
+                if let h = try? FileHandle(forWritingTo: URL(fileURLWithPath: "/tmp/vc_fn_debug.log")) {
+                    h.seekToEndOfFile()
+                    h.write(Data(line.utf8))
+                    try? h.close()
+                }
                 if ok {
                     lastSwitchedTo = catalog.currentShortName
-                    VCLog.app.info(
-                        "Fn tap: chose \(destination), was \(before), now \(after), known [\(known)]")
+                    VCLog.app.info("Fn tap: switched layout")
                 } else {
-                    VCLog.app.error(
-                        "Fn tap: could not switch to \(destination), was \(before), known [\(known)]")
+                    VCLog.app.error("Fn tap: could not switch layout")
                 }
             }
             return
