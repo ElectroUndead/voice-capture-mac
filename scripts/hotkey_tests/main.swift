@@ -257,6 +257,31 @@ func test_streaming_text_style_keeps_white_base() {
 }
 
 test_streaming_text_style_keeps_white_base()
+
+
+func test_streaming_text_style_keeps_overlay_font() {
+    // setAttributedString сбрасывал шрифт на Helvetica 12: живой текст выглядел
+    // иначе, чем строка статуса. Атрибут .font обязан задаваться стилем.
+    let styled = StreamingTextStyle.attributed("a …")
+    let full = NSRange(location: 0, length: styled.length)
+    var fonts: [NSFont] = []
+    var covered = 0
+    styled.enumerateAttribute(.font, in: full, options: []) { value, range, _ in
+        if let font = value as? NSFont {
+            fonts.append(font)
+            covered += range.length
+        }
+    }
+    expect(covered == styled.length, "every character carries an explicit font")
+    expect(fonts.allSatisfy { $0 == StreamingTextStyle.font }, "font matches overlay font")
+    expect(StreamingTextStyle.font.pointSize == 14, "overlay font is 14pt")
+    expect(
+        StreamingTextStyle.font.fontName == NSFont.systemFont(ofSize: 14, weight: .medium).fontName,
+        "overlay font is the same system font as the status label")
+}
+
+test_streaming_text_style_keeps_overlay_font()
+
 func test_hallucination_filter_discards_short_fillers() {
     expect(HallucinationFilter.isFiller("  Okay, "), "normalized filler")
     expect(HallucinationFilter.shouldDiscard(text: "Okay.", duration: 0.54), "short okay")

@@ -89,7 +89,7 @@ final class StatusController {
         container.addSubview(languageBadge)
 
         label.frame = NSRect(x: 42, y: 22, width: 262, height: 20)
-        label.font = NSFont.systemFont(ofSize: 14, weight: .medium)
+        label.font = StreamingTextStyle.font
         label.textColor = .white
         label.alignment = .left
         label.lineBreakMode = .byTruncatingTail
@@ -102,7 +102,7 @@ final class StatusController {
         liveTextView.isSelectable = false
         liveTextView.drawsBackground = false
         liveTextView.textColor = .white
-        liveTextView.font = NSFont.systemFont(ofSize: 14, weight: .medium)
+        liveTextView.font = StreamingTextStyle.font
         liveTextView.textContainerInset = .zero
         liveTextView.textContainer?.lineFragmentPadding = 0
         liveTextView.textContainer?.lineBreakMode = .byWordWrapping

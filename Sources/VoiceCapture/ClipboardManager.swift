@@ -5,6 +5,20 @@ import Foundation
 /// Работа с буфером обмена и авто-вставка (Cmd+V) во внешнее приложение.
 final class ClipboardManager {
 
+    /// Своя очередь для синтетических клавиш.
+    ///
+    /// Раньше зазоры между Cmd↓ и V↓ шли через `DispatchQueue.main.asyncAfter`.
+    /// Главный поток в этот момент занят вставкой текста (layout, анимация
+    /// оверлея, запись истории), зазоры растягивались на сотни миллисекунд, и
+    /// Command оставался «нажатым» уже тогда, когда пользователь начинал печатать
+    /// следующую фразу. Первая же буква уходила в целевое приложение как Cmd+буква
+    /// (для русской раскладки «н» — это физическая клавиша Y, то есть Cmd+Y).
+    private let keyQueue = DispatchQueue(
+        label: "com.ivol.voicecapture.paste-keys", qos: .userInteractive)
+
+    private let commandKeyCode: CGKeyCode = 55  // left Command
+    private let vKeyCode: CGKeyCode = 9  // "v"
+
     /// Скопировать текст в буфер обмена.
     func copy(_ text: String) {
         let pb = NSPasteboard.general
@@ -15,7 +29,27 @@ final class ClipboardManager {
     /// Эмулировать Cmd+V для вставки в активное приложение.
     /// Требует разрешения Accessibility.
     func paste() {
+        releaseStuckCommand()
         postCmdV()
+    }
+
+    /// Снять «залипший» Command, если система считает его нажатым, а железо — нет.
+    ///
+    /// Такой рассинхрон появляется, когда синтетический Cmd↑ пришёл раньше, чем
+    /// пользователь отпустил физический Command: дальнейшие нажатия получают флаг
+    /// Command и превращаются в чужие хоткеи (Cmd+Y и подобные).
+    func releaseStuckCommand() {
+        let session = CGEventSource.flagsState(.combinedSessionState)
+        guard session.contains(.maskCommand) else { return }
+        let hardware = CGEventSource.flagsState(.hidSystemState)
+        guard !hardware.contains(.maskCommand) else { return }
+
+        guard let src = CGEventSource(stateID: .hidSystemState),
+            let cmdUp = CGEvent(keyboardEventSource: src, virtualKey: commandKeyCode, keyDown: false)
+        else { return }
+        cmdUp.flags = []
+        cmdUp.post(tap: .cghidEventTap)
+        NSLog("[Clipboard] снял залипший Command")
     }
 
     /// Отправить Cmd+V через CGEvent ПОЛНОЙ последовательностью клавиш:
@@ -28,16 +62,12 @@ final class ClipboardManager {
     /// падало именно в браузере. Полная последовательность с явными
     /// нажатием/отпусканием Command делает вставку стабильной везде.
     ///
-    /// Все паузы — асинхронные (не блокируем главный поток).
+    /// Если Command уже нажат физически (пользователь ещё держит хоткей),
+    /// синтетические Cmd↓/Cmd↑ не отправляются: они ломают состояние модификатора.
     private func postCmdV() {
-        let vKey: CGKeyCode = 9  // "v"
-        let cmdKey: CGKeyCode = 55  // left Command
-
         guard let src = CGEventSource(stateID: .combinedSessionState),
-            let cmdDown = CGEvent(keyboardEventSource: src, virtualKey: cmdKey, keyDown: true),
-            let vDown = CGEvent(keyboardEventSource: src, virtualKey: vKey, keyDown: true),
-            let vUp = CGEvent(keyboardEventSource: src, virtualKey: vKey, keyDown: false),
-            let cmdUp = CGEvent(keyboardEventSource: src, virtualKey: cmdKey, keyDown: false)
+            let vDown = CGEvent(keyboardEventSource: src, virtualKey: vKeyCode, keyDown: true),
+            let vUp = CGEvent(keyboardEventSource: src, virtualKey: vKeyCode, keyDown: false)
         else {
             NSLog("[Clipboard] Не удалось создать CGEvent — пробую AppleScript")
             pasteViaAppleScript()
@@ -45,28 +75,40 @@ final class ClipboardManager {
         }
 
         // Флаг Command держим выставленным на всех событиях, пока Command «нажат».
-        cmdDown.flags = .maskCommand
         vDown.flags = .maskCommand
         vUp.flags = .maskCommand
-        cmdUp.flags = .maskCommand
-
         let loc: CGEventTapLocation = .cghidEventTap
 
-        // Cmd↓
-        cmdDown.post(tap: loc)
+        let commandHeld = CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+        var cmdUpEvent: CGEvent?
+        if !commandHeld, let cmdDown = CGEvent(
+            keyboardEventSource: src, virtualKey: commandKeyCode, keyDown: true),
+            let cmdUp = CGEvent(keyboardEventSource: src, virtualKey: commandKeyCode, keyDown: false)
+        {
+            // Cmd↓ сразу, без зазора на занятом главном потоке.
+            cmdDown.flags = .maskCommand
+            cmdUp.flags = .maskCommand
+            cmdDown.post(tap: loc)
+            cmdUpEvent = cmdUp
+        }
+
         // V↓ через короткий зазор, чтобы цель успела «увидеть» зажатый Command.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.012) {
+        keyQueue.asyncAfter(deadline: .now() + 0.012) {
             vDown.post(tap: loc)
             // V↑
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            self.keyQueue.asyncAfter(deadline: .now() + 0.03) {
                 vUp.post(tap: loc)
-                // Cmd↑ — отпускаем модификатор в самом конце.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.012) {
-                    cmdUp.post(tap: loc)
+                // Cmd↑ — отпускаем модификатор в самом конце, но в пределах ~50 мс.
+                if let cmdUpEvent {
+                    self.keyQueue.asyncAfter(deadline: .now() + 0.012) {
+                        cmdUpEvent.post(tap: loc)
+                    }
                 }
             }
         }
-        NSLog("[Clipboard] Cmd+V отправлен (CGEvent: Cmd↓ V↓ V↑ Cmd↑)")
+        NSLog(
+            "[Clipboard] Cmd+V отправлен (CGEvent: \(commandHeld ? "V↓ V↑ при зажатом Cmd" : "Cmd↓ V↓ V↑ Cmd↑"))"
+        )
     }
 
     /// Запасной механизм вставки через System Events (если CGEvent недоступен).
