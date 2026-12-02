@@ -9,7 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recorder = AudioRecorder()
     private let clipboard = ClipboardManager()
     private let statusUI = StatusController()
-    private var hotkeys: GlobalHotkeyMonitor!
+    /// Монитор хоткея существует только в GUI-процессе: у `--stt-bridge` его нет,
+    /// поэтому все обращения опциональные — иначе сохранение настроек в мосту падало.
+    private var hotkeys: GlobalHotkeyMonitor?
     private var settingsWC: SettingsWindowController?
     private lazy var appleTranslation = AppleTranslationService()
     private let todoWidget = TodoWidgetController()
@@ -123,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.endFluidLiveSession()
-                self?.hotkeys.stop()
+                self?.hotkeys?.stop()
             }
         }
         // Второй запуск (клик по значку, `open -a`, ярлык): приложение уже работает,
@@ -300,9 +302,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Повторный запуск (`open -a VoiceCapture`, клик по значку в Dock) открывает настройки.
+    /// Процесс `--stt-bridge` настроек не показывает: монитора хоткея у него нет.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
         -> Bool
     {
+        guard SingleInstancePolicy.allowsSettingsUI(arguments: CommandLine.arguments) else {
+            return false
+        }
         openSettings()
         return true
     }
@@ -478,24 +484,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Hotkeys
 
     private func setupHotkeys() {
-        hotkeys = GlobalHotkeyMonitor(settings: settings)
-        hotkeys.onPress = { [weak self] in self?.startRecording() }
-        hotkeys.onRelease = { [weak self] shouldTranslate, asTodo in
+        let monitor = GlobalHotkeyMonitor(settings: settings)
+        hotkeys = monitor
+        monitor.onPress = { [weak self] in self?.startRecording() }
+        monitor.onRelease = { [weak self] shouldTranslate, asTodo in
             self?.stopRecordingAndProcess(
                 shouldTranslate: shouldTranslate,
                 asTodo: asTodo && (self?.settings.todoEnabled ?? false))
         }
-        hotkeys.onCancel = { [weak self] in self?.cancelCurrentTranscription() }
-        hotkeys.onTodoModifierChanged = { [weak self] active in
+        monitor.onCancel = { [weak self] in self?.cancelCurrentTranscription() }
+        monitor.onTodoModifierChanged = { [weak self] active in
             guard let self = self, self.recorder.isRecording else { return }
             self.statusUI.setTodoMode(self.settings.todoEnabled && active)
         }
-        hotkeys.onTranslationModifierChanged = { [weak self] active in
+        monitor.onTranslationModifierChanged = { [weak self] active in
             guard let self = self, self.recorder.isRecording else { return }
             let badge = active ? self.settings.translationTarget.badge : nil
             self.statusUI.setTranslationBadge(badge)
         }
-        hotkeys.start()
+        monitor.start()
     }
 
     // MARK: - Recording flow
@@ -1112,13 +1119,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openSettings() {
+        // В мосту `--stt-bridge` настроек нет: монитор хоткея там не создаётся.
+        guard SingleInstancePolicy.allowsSettingsUI(arguments: CommandLine.arguments) else { return }
         NSApp.activate(ignoringOtherApps: true)
         let wc = SettingsWindowController(
             settings: settings,
             onSave: { [weak self] updated in
                 guard let self = self else { return }
                 self.settings = updated
-                self.hotkeys.updateSettings(updated)
+                self.hotkeys?.updateSettings(updated)
                 self.recorder.microphoneUID = updated.microphoneUID
                 if updated.todoEnabled {
                     self.todoWidget.show()
@@ -1139,7 +1148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             onHotkeyCaptureChanged: { [weak self] isCapturing in
                 guard let self = self else { return }
                 if isCapturing {
-                    self.hotkeys.stop()
+                    self.hotkeys?.stop()
                 } else {
                     // При отмене через Escape пользователь может всё ещё держать
                     // модификаторы. Не запускаем запись старым хоткеем до их отпускания.
@@ -1159,7 +1168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             || flags.contains(.maskAlternate) || flags.contains(.maskShift)
 
         guard anyHeld else {
-            hotkeys.start()
+            hotkeys?.start()
             return
         }
 
@@ -1251,7 +1260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             micGranted: micGranted,
             inputDevice: inputDevice,
             hotkey: settings.hotkeyDisplayName,
-            monitor: hotkeys.diagnosticSummary,
+            monitor: hotkeys?.diagnosticSummary ?? "монитор не запущен",
             backend: String(describing: settings.backend),
             historyCount: history.totalCount,
             lastRecognition: lastRecognition)
@@ -1282,7 +1291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSLog("[App] Не удалось перезапустить: \(error.localizedDescription)")
         }
 
-        hotkeys.stop()
+        hotkeys?.stop()
         NSApp.terminate(nil)
     }
 
@@ -1328,8 +1337,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func restartHotkeyMonitor() {
-        hotkeys.stop()
-        hotkeys.start()
+        hotkeys?.stop()
+        hotkeys?.start()
         statusUI.show(.done("Монитор хоткея перезапущен"))
     }
 
@@ -1354,7 +1363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             todoWidget.hide()
             statusUI.setTodoMode(false)
         }
-        hotkeys.updateSettings(settings)
+        hotkeys?.updateSettings(settings)
     }
 
     // MARK: - Local STT server
@@ -1454,7 +1463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         localServer.stop()
         fnSwitcher.shutdown()
         endFluidLiveSession()
-        hotkeys.stop()
+        hotkeys?.stop()
         NSApp.terminate(nil)
     }
 

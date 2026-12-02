@@ -20,6 +20,12 @@ enum SingleInstancePolicy {
         arguments.contains(bridgeArgument) ? .bridge : .gui
     }
 
+    /// Настройки показывает только GUI. У моста нет монитора хоткея, поэтому окно
+    /// настроек там не открывается ни из меню, ни по повторному запуску.
+    static func allowsSettingsUI(arguments: [String]) -> Bool {
+        role(arguments) == .gui
+    }
+
     /// Замки разные: мост живёт рядом с приложением, но второй мост не нужен.
     static func lockFileName(for arguments: [String]) -> String {
         switch role(arguments) {
