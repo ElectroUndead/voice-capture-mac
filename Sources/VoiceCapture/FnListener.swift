@@ -65,17 +65,7 @@ final class FnListener {
                 let others = event.modifierFlags.intersection([.shift, .control, .option, .command])
                 tap.down(destination: catalog.destination(), withModifiers: !others.isEmpty)
             } else if let destination = tap.up() {
-                let before = catalog.selectedID() ?? "?"
-                let ok = catalog.choose(destination)
-                let after = catalog.selectedID() ?? "?"
-                let known = catalog.layouts().map(\.id).joined(separator: ", ")
-                let line = "chose=\(destination) ok=\(ok) was=\(before) now=\(after) known=[\(known)]\n"
-                if let h = try? FileHandle(forWritingTo: URL(fileURLWithPath: "/tmp/vc_fn_debug.log")) {
-                    h.seekToEndOfFile()
-                    h.write(Data(line.utf8))
-                    try? h.close()
-                }
-                if ok {
+                if catalog.choose(destination) {
                     lastSwitchedTo = catalog.currentShortName
                     VCLog.app.info("Fn tap: switched layout")
                 } else {
