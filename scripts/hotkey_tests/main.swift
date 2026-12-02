@@ -364,6 +364,13 @@ func test_instance_lock_lives_in_application_support_and_splits_roles() {
     expect(
         SingleInstancePolicy.role(["VoiceCapture", LocalServerCompat.bridgeArgument]) == .bridge,
         "bridge argument means bridge role")
+    expect(
+        SingleInstancePolicy.allowsSettingsUI(arguments: ["VoiceCapture"]),
+        "gui opens the settings window")
+    expect(
+        !SingleInstancePolicy.allowsSettingsUI(
+            arguments: ["VoiceCapture", LocalServerCompat.bridgeArgument]),
+        "bridge never opens settings: its hotkey monitor is nil and saving settings crashed")
 }
 
 test_instance_lock_lives_in_application_support_and_splits_roles()
