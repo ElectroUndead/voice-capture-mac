@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_NAME="VoiceCapture"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
-VERSION="3.10.3"
+VERSION="3.10.4"
 
 # 1) whisper.cpp
 if [[ ! -f "$ROOT/Vendor/install/lib/libwhisper_combined.a" ]]; then
@@ -77,6 +77,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSAppleEventsUsageDescription</key>
     <string>VoiceCapture отправляет Cmd+V в активное приложение для авто-вставки распознанного текста.</string>
     <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- Один экземпляр: вторая копия того же приложения через LaunchServices не запускается. -->
+    <key>LSMultipleInstancesProhibited</key>
     <true/>
 </dict>
 </plist>
