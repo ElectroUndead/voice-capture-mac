@@ -59,7 +59,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         self.pendingWhisperModelID = settings.localModel
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 910),
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 974),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -74,8 +74,39 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
+    /// Шапка окна: значок приложения, название и версия — чтобы приложение выглядело
+    /// узнаваемо и не зависело от значка в Dock.
+    private func buildHeader(in content: NSView) {
+        let iconView = NSImageView(frame: NSRect(x: 20, y: 886, width: 52, height: 52))
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            iconView.image = NSImage(contentsOf: url)
+        }
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        content.addSubview(iconView)
+
+        let version =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let title = NSTextField(labelWithString: Settings.appName)
+        title.font = NSFont.systemFont(ofSize: 19, weight: .semibold)
+        title.frame = NSRect(x: 86, y: 908, width: 300, height: 24)
+        content.addSubview(title)
+
+        let subtitle = NSTextField(
+            labelWithString: "Версия \(version) · диктовка и распознавание на этом Mac")
+        subtitle.font = NSFont.systemFont(ofSize: 11)
+        subtitle.textColor = .secondaryLabelColor
+        subtitle.frame = NSRect(x: 86, y: 888, width: 380, height: 16)
+        content.addSubview(subtitle)
+
+        let separator = NSBox(frame: NSRect(x: 20, y: 872, width: 460, height: 1))
+        separator.boxType = .separator
+        content.addSubview(separator)
+    }
+
     private func buildUI() {
         guard let content = window?.contentView else { return }
+
+        buildHeader(in: content)
 
         var y: CGFloat = 860
 
