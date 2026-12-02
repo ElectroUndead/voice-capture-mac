@@ -65,11 +65,17 @@ final class FnListener {
                 let others = event.modifierFlags.intersection([.shift, .control, .option, .command])
                 tap.down(destination: catalog.destination(), withModifiers: !others.isEmpty)
             } else if let destination = tap.up() {
-                if catalog.choose(destination) {
+                let before = catalog.selectedID() ?? "?"
+                let ok = catalog.choose(destination)
+                let after = catalog.selectedID() ?? "?"
+                let known = catalog.layouts().map(\.id).joined(separator: ", ")
+                if ok {
                     lastSwitchedTo = catalog.currentShortName
-                    VCLog.app.info("Fn tap: switched layout")
+                    VCLog.app.info(
+                        "Fn tap: chose \(destination), was \(before), now \(after), known [\(known)]")
                 } else {
-                    VCLog.app.error("Fn tap: could not switch layout")
+                    VCLog.app.error(
+                        "Fn tap: could not switch to \(destination), was \(before), known [\(known)]")
                 }
             }
             return
