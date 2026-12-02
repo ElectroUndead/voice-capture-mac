@@ -23,12 +23,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         checkboxWithTitle: "Список дел (⇧ + хоткей записи)", target: nil, action: nil)
     private let localDelayField = NSTextField()
     private let serverEnabledCheck = NSButton(
-        checkboxWithTitle: "Сервер распознавания для других приложений", target: nil, action: nil)
+        checkboxWithTitle: "Локальный сервер распознавания", target: nil, action: nil)
     private let serverPortField = NSTextField()
     private let fnLayoutCheck = NSButton(
         checkboxWithTitle: "Переключение раскладки по Fn (🌐)", target: nil, action: nil)
     private let fnIndicatorCheck = NSButton(
-        checkboxWithTitle: "Скрывать системный индикатор языка у курсора", target: nil, action: nil)
+        checkboxWithTitle: "Скрывать системный индикатор языка", target: nil, action: nil)
 
     private let hotkeyField = NSTextField(labelWithString: "")
     private let hotkeyChangeButton = NSButton(title: "Изменить", target: nil, action: nil)
@@ -228,7 +228,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         addRow("Порт сервера:", serverPortField, height: 24)
         serverPortField.frame.size.width = 80
         let serverHint = NSTextField(
-            labelWithString: "Адрес: http://127.0.0.1:<порт>/v1 · только с этого Mac")
+            labelWithString: "http://127.0.0.1:<порт>/v1 — только локально")
         serverHint.frame = NSRect(x: 270, y: y + 44, width: 230, height: 16)
         serverHint.font = NSFont.systemFont(ofSize: 10)
         serverHint.textColor = .secondaryLabelColor
@@ -236,7 +236,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
         addRow("Задержка Local (сек):", localDelayField, height: 24)
         let delayHint = NSTextField(
-            labelWithString: "Через сколько секунд запускать локальную модель, если Groq молчит")
+            labelWithString: "Через сколько секунд запускать локальную модель вместо Groq")
         delayHint.frame = NSRect(x: 180, y: y + 6, width: 320, height: 16)
         delayHint.font = NSFont.systemFont(ofSize: 10)
         delayHint.textColor = .secondaryLabelColor
@@ -401,20 +401,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         if selectedBackend.isGigaAM {
             let model = GigaAMModelStore.model(for: selectedBackend)
             modelPopup.addItem(
-                withTitle: "\(model.title) (\(model.approxSize), macOS \(model.minimumMacOS)+)")
+                withTitle: model.title)
             return
         }
         if selectedBackend == .fluidSpeechPro {
             modelPopup.addItem(
                 withTitle:
-                    "Fluid Speech Pro — 25 языков live (\(FluidSpeechProStore.approxDownloadSize), macOS 15+)"
+                    "Fluid Speech Pro — 25 языков live"
             )
             return
         }
         if selectedBackend == .fluidAudio {
             modelPopup.addItem(
                 withTitle:
-                    "Parakeet TDT v3 — multilingual live (\(FluidAudioRecognizer.approxDownloadSize))"
+                    "Parakeet TDT v3 — multilingual live"
             )
             return
         }

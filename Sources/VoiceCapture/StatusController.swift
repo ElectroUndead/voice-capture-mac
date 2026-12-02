@@ -71,6 +71,9 @@ final class StatusController {
         container.wantsLayer = true
         container.layer?.backgroundColor = NSColor(calibratedWhite: 0.1, alpha: 0.92).cgColor
         container.layer?.cornerRadius = 14
+        container.layer?.borderWidth = 1
+        container.layer?.borderColor =
+            NSColor(calibratedWhite: 1.0, alpha: 0.08).cgColor
         container.autoresizingMask = [.width, .height]
 
         dot.frame = NSRect(x: 18, y: 26, width: 12, height: 12)
