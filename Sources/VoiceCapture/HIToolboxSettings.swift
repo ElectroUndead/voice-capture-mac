@@ -39,8 +39,8 @@ final class HIToolboxSettings: FnSettingsAccess {
     func read() throws -> FnSettingsSnapshot {
         guard let getFnUsage else { throw FnControlError.unavailable }
         let stored = CFPreferencesCopyValue(
-            Self.prefsKey, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)?
-            .takeRetainedValue() as? NSNumber
+            Self.prefsKey, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            as? NSNumber
         let effective = Int(getFnUsage())
         guard (0...3).contains(effective) else { throw FnControlError.readFailed }
         return FnSettingsSnapshot(storedAction: stored?.intValue, effectiveAction: effective)

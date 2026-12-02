@@ -28,7 +28,7 @@ func test_fn_tap_switches_only_lone_press() {
 
     tap.down(destination: "en", withModifiers: false)
     tap.usedInChord()
-    tap.up()
+    _ = tap.up()
     tap.down(destination: "ru", withModifiers: false)
     expect(tap.up() == "ru", "tap still works after a chord")
 

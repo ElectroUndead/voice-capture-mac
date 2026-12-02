@@ -13,8 +13,8 @@ final class GlobalIndicatorSettings: IndicatorSettingsAccess {
     func read() throws -> IndicatorPreference {
         guard
             let raw = CFPreferencesCopyValue(
-                Self.key, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)?
-                .takeRetainedValue() as? NSNumber
+                Self.key, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+                as? NSNumber
         else { return .absent }
 
         // bool в CFPreferences приезжает как NSNumber с objCType "c".
