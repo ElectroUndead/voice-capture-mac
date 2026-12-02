@@ -23,12 +23,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         checkboxWithTitle: "Список дел (⇧ + хоткей записи)", target: nil, action: nil)
     private let localDelayField = NSTextField()
     private let serverEnabledCheck = NSButton(
-        checkboxWithTitle: "Сервер распознавания для других приложений", target: nil, action: nil)
+        checkboxWithTitle: "Локальный сервер распознавания", target: nil, action: nil)
     private let serverPortField = NSTextField()
     private let fnLayoutCheck = NSButton(
         checkboxWithTitle: "Переключение раскладки по Fn (🌐)", target: nil, action: nil)
     private let fnIndicatorCheck = NSButton(
-        checkboxWithTitle: "Скрывать системный индикатор языка у курсора", target: nil, action: nil)
+        checkboxWithTitle: "Скрывать системный индикатор языка", target: nil, action: nil)
 
     private let hotkeyField = NSTextField(labelWithString: "")
     private let hotkeyChangeButton = NSButton(title: "Изменить", target: nil, action: nil)
@@ -59,7 +59,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         self.pendingWhisperModelID = settings.localModel
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 910),
+            contentRect: NSRect(x: 0, y: 0, width: 580, height: 974),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -74,8 +74,39 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
+    /// Шапка окна: значок приложения, название и версия — чтобы приложение выглядело
+    /// узнаваемо и не зависело от значка в Dock.
+    private func buildHeader(in content: NSView) {
+        let iconView = NSImageView(frame: NSRect(x: 20, y: 886, width: 52, height: 52))
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            iconView.image = NSImage(contentsOf: url)
+        }
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        content.addSubview(iconView)
+
+        let version =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let title = NSTextField(labelWithString: AppSettings.appName)
+        title.font = NSFont.systemFont(ofSize: 19, weight: .semibold)
+        title.frame = NSRect(x: 86, y: 908, width: 340, height: 24)
+        content.addSubview(title)
+
+        let subtitle = NSTextField(
+            labelWithString: "Версия \(version) · диктовка и распознавание на этом Mac")
+        subtitle.font = NSFont.systemFont(ofSize: 11)
+        subtitle.textColor = .secondaryLabelColor
+        subtitle.frame = NSRect(x: 86, y: 888, width: 460, height: 16)
+        content.addSubview(subtitle)
+
+        let separator = NSBox(frame: NSRect(x: 20, y: 872, width: 540, height: 1))
+        separator.boxType = .separator
+        content.addSubview(separator)
+    }
+
     private func buildUI() {
         guard let content = window?.contentView else { return }
+
+        buildHeader(in: content)
 
         var y: CGFloat = 860
 
@@ -84,7 +115,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
             label.frame = NSRect(x: 20, y: y, width: 150, height: 24)
             label.alignment = .right
             content.addSubview(label)
-            control.frame = NSRect(x: 180, y: y - 2, width: 300, height: height)
+            control.frame = NSRect(x: 180, y: y - 2, width: 380, height: height)
             content.addSubview(control)
             y -= 40
         }
@@ -115,7 +146,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         addRow("Локальная модель:", modelPopup)
 
         // Статус модели + кнопка скачать
-        modelStatusLabel.frame = NSRect(x: 180, y: y, width: 200, height: 20)
+        modelStatusLabel.frame = NSRect(x: 180, y: y, width: 270, height: 20)
         modelStatusLabel.font = NSFont.systemFont(ofSize: 11)
         modelStatusLabel.textColor = .secondaryLabelColor
         content.addSubview(modelStatusLabel)
@@ -123,11 +154,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         downloadButton.target = self
         downloadButton.action = #selector(downloadTapped)
         downloadButton.bezelStyle = .rounded
-        downloadButton.frame = NSRect(x: 380, y: y - 4, width: 100, height: 28)
+        downloadButton.frame = NSRect(x: 460, y: y - 4, width: 100, height: 28)
         content.addSubview(downloadButton)
         y -= 34
 
-        progressBar.frame = NSRect(x: 180, y: y, width: 300, height: 16)
+        progressBar.frame = NSRect(x: 180, y: y, width: 380, height: 16)
         progressBar.isIndeterminate = false
         progressBar.minValue = 0
         progressBar.maxValue = 1
@@ -154,7 +185,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         promptLabel.alignment = .right
         content.addSubview(promptLabel)
 
-        promptScroll.frame = NSRect(x: 180, y: y - 48, width: 300, height: 72)
+        promptScroll.frame = NSRect(x: 180, y: y - 48, width: 380, height: 72)
         promptScroll.hasVerticalScroller = true
         promptScroll.borderType = .bezelBorder
         promptScroll.autohidesScrollers = true
@@ -167,7 +198,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         promptTextView.isHorizontallyResizable = false
         promptTextView.autoresizingMask = [.width]
         promptTextView.textContainer?.containerSize = NSSize(
-            width: 300, height: CGFloat.greatestFiniteMagnitude)
+            width: 380, height: CGFloat.greatestFiniteMagnitude)
         promptTextView.textContainer?.widthTracksTextView = true
         promptTextView.font = NSFont.systemFont(ofSize: 12)
         promptTextView.isRichText = false
@@ -178,17 +209,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         addRow("Groq API key:", groqKeyField)
         addRow("Groq модель:", groqModelField)
 
-        autoPasteCheck.frame = NSRect(x: 180, y: y, width: 300, height: 24)
+        autoPasteCheck.frame = NSRect(x: 180, y: y, width: 380, height: 24)
         content.addSubview(autoPasteCheck)
         y -= 34
 
-        todoEnabledCheck.frame = NSRect(x: 180, y: y, width: 300, height: 24)
+        todoEnabledCheck.frame = NSRect(x: 180, y: y, width: 380, height: 24)
         todoEnabledCheck.toolTip =
             "Показывает шайбу и включает добавление распознанного текста в дела через ⇧."
         content.addSubview(todoEnabledCheck)
         y -= 34
 
-        serverEnabledCheck.frame = NSRect(x: 180, y: y, width: 310, height: 24)
+        serverEnabledCheck.frame = NSRect(x: 180, y: y, width: 380, height: 24)
         serverEnabledCheck.toolTip =
             "OpenAI-совместимый API на 127.0.0.1: другие приложения на этом Mac могут распознавать речь установленными моделями. Снаружи недоступен."
         content.addSubview(serverEnabledCheck)
@@ -197,7 +228,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         addRow("Порт сервера:", serverPortField, height: 24)
         serverPortField.frame.size.width = 80
         let serverHint = NSTextField(
-            labelWithString: "Адрес: http://127.0.0.1:<порт>/v1 · только с этого Mac")
+            labelWithString: "http://127.0.0.1:<порт>/v1 — только локально")
         serverHint.frame = NSRect(x: 270, y: y + 44, width: 230, height: 16)
         serverHint.font = NSFont.systemFont(ofSize: 10)
         serverHint.textColor = .secondaryLabelColor
@@ -205,20 +236,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
         addRow("Задержка Local (сек):", localDelayField, height: 24)
         let delayHint = NSTextField(
-            labelWithString: "Через сколько секунд запускать локальную модель, если Groq молчит")
-        delayHint.frame = NSRect(x: 180, y: y + 6, width: 320, height: 16)
+            labelWithString: "Через сколько секунд запускать локальную модель вместо Groq")
+        delayHint.frame = NSRect(x: 180, y: y + 6, width: 380, height: 16)
         delayHint.font = NSFont.systemFont(ofSize: 10)
         delayHint.textColor = .secondaryLabelColor
         content.addSubview(delayHint)
         y -= 14
 
-        fnLayoutCheck.frame = NSRect(x: 180, y: y, width: 320, height: 24)
+        fnLayoutCheck.frame = NSRect(x: 180, y: y, width: 380, height: 24)
         fnLayoutCheck.toolTip =
             "Одиночное нажатие Fn / 🌐 переключает раскладку. Fn + стрелки, Delete и F-клавиши продолжают работать. Действие Fn на время работы ставится в «Ничего не делать» и возвращается при выключении."
         content.addSubview(fnLayoutCheck)
         y -= 30
 
-        fnIndicatorCheck.frame = NSRect(x: 200, y: y, width: 300, height: 24)
+        fnIndicatorCheck.frame = NSRect(x: 200, y: y, width: 360, height: 24)
         fnIndicatorCheck.toolTip =
             "Скрывает системный значок языка у курсора, чтобы не мешал. Исходное значение возвращается при выключении."
         content.addSubview(fnIndicatorCheck)
@@ -229,7 +260,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         hotkeyLabel.alignment = .right
         content.addSubview(hotkeyLabel)
 
-        hotkeyField.frame = NSRect(x: 180, y: y - 1, width: 92, height: 25)
+        hotkeyField.frame = NSRect(x: 180, y: y - 1, width: 100, height: 25)
         hotkeyField.alignment = .center
         hotkeyField.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
         hotkeyField.drawsBackground = true
@@ -241,13 +272,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         hotkeyChangeButton.target = self
         hotkeyChangeButton.action = #selector(changeHotkeyTapped)
         hotkeyChangeButton.bezelStyle = .rounded
-        hotkeyChangeButton.frame = NSRect(x: 278, y: y - 4, width: 88, height: 30)
+        hotkeyChangeButton.frame = NSRect(x: 286, y: y - 4, width: 88, height: 30)
         content.addSubview(hotkeyChangeButton)
 
         hotkeyResetButton.target = self
         hotkeyResetButton.action = #selector(resetHotkeyTapped)
         hotkeyResetButton.bezelStyle = .rounded
-        hotkeyResetButton.frame = NSRect(x: 370, y: y - 4, width: 110, height: 30)
+        hotkeyResetButton.frame = NSRect(x: 382, y: y - 4, width: 140, height: 30)
         content.addSubview(hotkeyResetButton)
         y -= 46
 
@@ -255,7 +286,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
             wrappingLabelWithString:
                 "Hold-to-talk: зажмите выбранную комбинацию и говорите, отпустите — текст вставится."
         )
-        hint.frame = NSRect(x: 20, y: y - 16, width: 460, height: 34)
+        hint.frame = NSRect(x: 20, y: y - 16, width: 540, height: 34)
         hint.font = NSFont.systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         content.addSubview(hint)
@@ -263,7 +294,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         let saveButton = NSButton(title: "Сохранить", target: self, action: #selector(saveTapped))
         saveButton.bezelStyle = .rounded
         saveButton.keyEquivalent = "\r"
-        saveButton.frame = NSRect(x: 380, y: 12, width: 100, height: 30)
+        saveButton.frame = NSRect(x: 460, y: 12, width: 100, height: 30)
         content.addSubview(saveButton)
 
         let modelsButton = NSButton(
@@ -370,20 +401,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
         if selectedBackend.isGigaAM {
             let model = GigaAMModelStore.model(for: selectedBackend)
             modelPopup.addItem(
-                withTitle: "\(model.title) (\(model.approxSize), macOS \(model.minimumMacOS)+)")
+                withTitle: model.title)
             return
         }
         if selectedBackend == .fluidSpeechPro {
             modelPopup.addItem(
                 withTitle:
-                    "Fluid Speech Pro — 25 языков live (\(FluidSpeechProStore.approxDownloadSize), macOS 15+)"
+                    "Fluid Speech Pro — 25 языков live"
             )
             return
         }
         if selectedBackend == .fluidAudio {
             modelPopup.addItem(
                 withTitle:
-                    "Parakeet TDT v3 — multilingual live (\(FluidAudioRecognizer.approxDownloadSize))"
+                    "Parakeet TDT v3 — multilingual live"
             )
             return
         }

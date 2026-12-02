@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         setupMenuBar()
+        applyAppearanceSettings()
         setupHotkeys()
         recorder.microphoneUID = settings.microphoneUID
         if settings.todoEnabled {
@@ -214,6 +215,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Иконка приложения из бандла — чтобы значок был везде: окна, панели, «О программе».
+    private func appIconImage() -> NSImage? {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+            let image = NSImage(contentsOf: url)
+        {
+            return image
+        }
+        return NSImage(named: NSImage.applicationIconName)
+    }
+
+    private func applyAppearanceSettings() {
+        if let icon = appIconImage() {
+            NSApp.applicationIconImage = icon
+        }
+        // Минимальное главное меню нужно, только когда приложение показывает значок в Dock:
+        // в режиме «только меню-бар» оно не отображается.
+        NSApp.mainMenu = makeMainMenu()
+        applyDockVisibility()
+    }
+
+    private func applyDockVisibility() {
+        let policy: NSApplication.ActivationPolicy = settings.showInDock ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+    }
+
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenuItem.submenu = appMenu
+        main.addItem(appMenuItem)
+
+        let about = NSMenuItem(
+            title: "О программе VoiceCapture", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        appMenu.addItem(about)
+        appMenu.addItem(.separator())
+        let prefs = NSMenuItem(
+            title: "Настройки…", action: #selector(openSettings), keyEquivalent: ",")
+        prefs.target = self
+        appMenu.addItem(prefs)
+        appMenu.addItem(.separator())
+        appMenu.addItem(
+            NSMenuItem(
+                title: "Скрыть VoiceCapture", action: #selector(NSApplication.hide(_:)),
+                keyEquivalent: "h"))
+        appMenu.addItem(.separator())
+        let quitItem = NSMenuItem(
+            title: "Выйти из VoiceCapture", action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+        return main
+    }
+
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        let version =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let credits = NSAttributedString(
+            string:
+                "Диктовка на русском с локальным распознаванием и сервером для других приложений.\n"
+                + "Переключение раскладки по Fn основано на Normal-Switcher (MIT, © 2026 Matthew Avgul).",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11),
+                .foregroundColor: NSColor.secondaryLabelColor,
+            ])
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "VoiceCapture",
+            .applicationVersion: version,
+            .version: "",
+            .credits: credits,
+        ])
+    }
+
+    /// Повторный запуск (`open -a VoiceCapture`, клик по значку в Dock) открывает настройки.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
+        -> Bool
+    {
+        openSettings()
+        return true
+    }
+
     /// Перестраиваем меню при каждом открытии — счётчики и история актуальны.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -222,6 +306,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? "3.6.0"
         menu.addItem(NSMenuItem(title: "VoiceCapture \(version)", action: nil, keyEquivalent: ""))
+        let aboutItem = NSMenuItem(
+            title: "О программе…", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
         if let update = MainActor.assumeIsolated({ Updater.shared.available }) {
             let item = NSMenuItem(
                 title: "⬆︎ Доступно обновление \(update.version)…",
@@ -306,6 +394,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(
             NSMenuItem(title: "Настройки…", action: #selector(openSettings), keyEquivalent: ","))
+        let dockItem = NSMenuItem(
+            title: "Показывать значок в Dock", action: #selector(toggleDockIcon), keyEquivalent: "")
+        dockItem.target = self
+        dockItem.state = settings.showInDock ? .on : .off
+        menu.addItem(dockItem)
         menu.addItem(
             NSMenuItem(title: "Папка моделей…", action: #selector(openModels), keyEquivalent: ""))
         let downloadModelItem = NSMenuItem(
@@ -1002,6 +1095,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: - Menu actions
+
+    @objc private func toggleDockIcon() {
+        settings.showInDock.toggle()
+        settings.save()
+        applyDockVisibility()
+    }
 
     @objc private func openSettings() {
         NSApp.activate(ignoringOtherApps: true)

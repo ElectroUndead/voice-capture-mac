@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_NAME="VoiceCapture"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
-VERSION="3.10.2"
+VERSION="3.10.3"
 
 # 1) whisper.cpp
 if [[ ! -f "$ROOT/Vendor/install/lib/libwhisper_combined.a" ]]; then

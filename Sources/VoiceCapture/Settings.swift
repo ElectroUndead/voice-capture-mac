@@ -146,6 +146,10 @@ struct AppSettings: Codable {
     /// Прятать системный индикатор языка у курсора, пока переключение включено.
     var fnHideLanguageIndicator: Bool = false
 
+    // --- Внешний вид ---
+    /// Показывать значок приложения в Dock (иначе приложение живёт только в меню-баре).
+    var showInDock: Bool = false
+
     // --- Apple Translation (macOS 15+) ---
     /// Целевой язык. Исходный текст фиксированно русский.
     var translationTarget: TranslationTargetLanguage = .english
@@ -193,6 +197,7 @@ struct AppSettings: Codable {
         case hasShownFirstRunHint
         case localServerEnabled, localServerPort
         case fnLayoutSwitching, fnHideLanguageIndicator
+        case showInDock
         case translationTarget
         case hotkeyRequiresCommand, hotkeyRequiresControl
         case hotkeyRequiresOption, hotkeyRequiresShift
@@ -227,6 +232,7 @@ struct AppSettings: Codable {
         fnHideLanguageIndicator =
             (try? c.decodeIfPresent(Bool.self, forKey: .fnHideLanguageIndicator))
             ?? d.fnHideLanguageIndicator
+        showInDock = (try? c.decodeIfPresent(Bool.self, forKey: .showInDock)) ?? d.showInDock
         translationTarget =
             (try? c.decodeIfPresent(TranslationTargetLanguage.self, forKey: .translationTarget))
             ?? d.translationTarget
