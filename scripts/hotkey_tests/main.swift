@@ -355,6 +355,8 @@ func test_bridge_mode_skips_single_instance_lock() {
 
 test_bridge_mode_skips_single_instance_lock()
 
+run_fn_tests()
+
 if failures.isEmpty {
     print("HOTKEY TESTS: PASS")
 } else {

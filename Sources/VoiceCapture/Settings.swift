@@ -140,6 +140,12 @@ struct AppSettings: Codable {
     var localServerEnabled: Bool = true
     var localServerPort: Int = Int(LocalASRServer.defaultPort)
 
+    // --- Переключение раскладки по Fn / 🌐 ---
+    /// Одиночный tap Fn переключает раскладку; Fn + стрелки/Delete работают как раньше.
+    var fnLayoutSwitching: Bool = false
+    /// Прятать системный индикатор языка у курсора, пока переключение включено.
+    var fnHideLanguageIndicator: Bool = false
+
     // --- Apple Translation (macOS 15+) ---
     /// Целевой язык. Исходный текст фиксированно русский.
     var translationTarget: TranslationTargetLanguage = .english
@@ -186,6 +192,7 @@ struct AppSettings: Codable {
         case groqApiKey, groqModel, autoPaste, todoEnabled, localStartDelay, microphoneUID
         case hasShownFirstRunHint
         case localServerEnabled, localServerPort
+        case fnLayoutSwitching, fnHideLanguageIndicator
         case translationTarget
         case hotkeyRequiresCommand, hotkeyRequiresControl
         case hotkeyRequiresOption, hotkeyRequiresShift
@@ -215,6 +222,11 @@ struct AppSettings: Codable {
             ?? d.localServerEnabled
         let port = (try? c.decodeIfPresent(Int.self, forKey: .localServerPort)) ?? d.localServerPort
         localServerPort = (1024...65535).contains(port) ? port : d.localServerPort
+        fnLayoutSwitching =
+            (try? c.decodeIfPresent(Bool.self, forKey: .fnLayoutSwitching)) ?? d.fnLayoutSwitching
+        fnHideLanguageIndicator =
+            (try? c.decodeIfPresent(Bool.self, forKey: .fnHideLanguageIndicator))
+            ?? d.fnHideLanguageIndicator
         translationTarget =
             (try? c.decodeIfPresent(TranslationTargetLanguage.self, forKey: .translationTarget))
             ?? d.translationTarget
