@@ -1,10 +1,8 @@
 import AVFoundation
 import AppKit
-import Network
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settings = AppSettings.load()
-    private var sttListener: NWListener?
     private let history = RecognitionHistory.shared
 
     private var statusItem: NSStatusItem!
@@ -48,6 +46,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func gigaRecognizer(for backend: RecognitionBackend) -> GigaAMRecognizer {
         backend == .gigaAMv4 ? gigaV4Recognizer : gigaV3Recognizer
     }
+    /// Local OpenAI-compatible STT server for other apps (127.0.0.1 only). Shares the recognizers above.
+    private lazy var localServer: LocalASRServer = {
+        let engine = LocalASREngine(
+            gigaV3: gigaV3Recognizer, gigaV4: gigaV4Recognizer,
+            parakeet: fluidRecognizer, fluidPro: fluidProRecognizer,
+            settingsProvider: { [unowned self] in self.settings },
+            dictationBusy: { [unowned self] in self.recorder.isRecording || self.isProcessing },
+            whisperProvider: { [unowned self] file, language in
+                self.serverWhisperRecognizer(file: file, language: language)
+            })
+        return LocalASRServer(engine: engine)
+    }()
+    private var serverWhisper: LocalWhisperRecognizer?
+    private var serverWhisperKey: String?
     private var liveBackend: RecognitionBackend = .fluidAudio
     private var liveTask: Task<Void, Never>?
     private var gigaFinalTask: Task<Void, Never>?
@@ -61,8 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var fluidPreviewPass = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if CommandLine.arguments.contains("--stt-bridge") {
-            startSttBridge()
+        if CommandLine.arguments.contains(LocalServerCompat.bridgeArgument) {
+            startBridgeAlias()
             return
         }
 
@@ -97,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Прогрев модели в фоне, чтобы первое распознавание не ждало загрузки 3 ГБ.
         prewarmRecognizer()
+        applyLocalServerSettings()
 
         // Daily update check against GitHub Releases.
         NotificationCenter.default.addObserver(
@@ -217,6 +230,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyEquivalent: "")
         todoItem.target = self
         menu.addItem(todoItem)
+        menu.addItem(localServerMenuItem())
+        if let url = localServer.baseURL {
+            let copy = NSMenuItem(
+                title: "Скопировать адрес сервера (\(url))", action: #selector(copyServerURL),
+                keyEquivalent: "")
+            copy.target = self
+            menu.addItem(copy)
+        }
         menu.addItem(.separator())
 
         let info = NSMenuItem(
@@ -991,6 +1012,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.todoWidget.hide()
                     self.statusUI.setTodoMode(false)
                 }
+                self.applyLocalServerSettings()
                 // Настройки изменились — сбрасываем кэш распознавателя (модель/язык могли поменяться).
                 self.cachedRecognizer = nil
                 self.cachedRecognizerKey = nil
@@ -1217,92 +1239,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotkeys.updateSettings(settings)
     }
 
+    // MARK: - Local STT server
+
+    private func applyLocalServerSettings() {
+        if settings.localServerEnabled {
+            localServer.start(port: UInt16(clamping: settings.localServerPort))
+        } else if localServer.state != .stopped {
+            localServer.stop()
+        }
+    }
+
+    private func localServerMenuItem() -> NSMenuItem {
+        let title: String
+        switch localServer.state {
+        case .running(let port): title = "Сервер распознавания: включён (127.0.0.1:\(port))"
+        case .starting(let port): title = "Сервер распознавания: запуск (порт \(port))…"
+        case .failed(let message): title = "Сервер распознавания: ошибка — \(message)"
+        case .stopped: title = "Сервер распознавания: выключен"
+        }
+        let item = NSMenuItem(
+            title: title, action: #selector(toggleLocalServer), keyEquivalent: "")
+        item.target = self
+        item.state = settings.localServerEnabled ? .on : .off
+        item.toolTip =
+            "OpenAI-совместимый API для других приложений на этом Mac: POST /v1/audio/transcriptions. Доступен только локально."
+        return item
+    }
+
+    @objc private func toggleLocalServer() {
+        settings.localServerEnabled.toggle()
+        settings.save()
+        applyLocalServerSettings()
+    }
+
+    @objc private func copyServerURL() {
+        guard let url = localServer.baseURL else { return }
+        clipboard.copy(url)
+        statusUI.show(.done("Скопировано: \(url)"))
+    }
+
+    /// Whisper for server requests: reuse the dictation instance when it matches, otherwise keep one extra.
+    private func serverWhisperRecognizer(file: String, language: String) -> LocalWhisperRecognizer {
+        if file == settings.localModel, language == settings.language {
+            return makeLocalRecognizer(settings)
+        }
+        let key = "\(file)|\(language)"
+        if let serverWhisper, serverWhisperKey == key { return serverWhisper }
+        let r = LocalWhisperRecognizer(
+            modelURL: AppSettings.modelsDirectory.appendingPathComponent(file),
+            language: language,
+            initialPrompt: language == settings.language ? settings.initialPrompt : "")
+        serverWhisper = r
+        serverWhisperKey = key
+        return r
+    }
+
     @objc private func quit() {
+        localServer.stop()
         endFluidLiveSession()
         hotkeys.stop()
         NSApp.terminate(nil)
     }
 
 
-    private func startSttBridge() {
-        let params = NWParameters.tcp
-        params.allowLocalEndpointReuse = true
-        guard let listener = try? NWListener(using: params, on: NWEndpoint.Port(rawValue: SttBridge.port)!) else {
-            VCLog.app.error("STT bridge listener failed")
-            return
-        }
-        sttListener = listener
-        listener.stateUpdateHandler = { state in
+    /// Совместимость со старым флагом `--stt-bridge`: тот же локальный сервер на прежнем порту 18099,
+    /// без меню и хоткея. Нужен только внешним скриптам, которые ещё ходят на 18099.
+    private func startBridgeAlias() {
+        localServer.onStateChange = { state in
             switch state {
-            case .ready:
-                VCLog.app.info("STT bridge listening on \(SttBridge.port)")
-            case .failed(let error):
-                VCLog.app.error("STT bridge failed: \(error.localizedDescription)")
-            default:
+            case .running(let port):
+                VCLog.app.info("STT bridge listening on \(port) (compat)")
+            case .failed(let message):
+                VCLog.app.error("STT bridge failed: \(message)")
+            case .starting, .stopped:
                 break
             }
         }
-        listener.newConnectionHandler = { [weak self] connection in
-            self?.handleSttConnection(connection)
-        }
-        listener.start(queue: DispatchQueue(label: "vc.stt.bridge"))
-    }
-
-    private func handleSttConnection(_ connection: NWConnection) {
-        connection.start(queue: DispatchQueue(label: "vc.stt.conn"))
-        var buffer = Data()
-
-        func read() {
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
-                guard let self = self else { return }
-                if let data = data { buffer.append(data) }
-                if let error = error {
-                    VCLog.app.error("STT bridge read error: \(error.localizedDescription)")
-                    connection.cancel()
-                    return
-                }
-                if let request = SttBridge.parseRequest(buffer) {
-                    self.processStt(request: request, connection: connection)
-                } else if isComplete || buffer.count > (1 << 20) {
-                    connection.send(content: SttBridge.response(["error": "bad request"], status: 400),
-                                    completion: .contentProcessed { _ in connection.cancel() })
-                } else {
-                    read()
-                }
-            }
-        }
-        read()
-    }
-
-    private func processStt(request: SttBridge.HTTPRequest, connection: NWConnection) {
-        guard request.path.hasSuffix("/audio/transcriptions") else {
-            connection.send(content: SttBridge.response(["error": "not found"], status: 404),
-                            completion: .contentProcessed { _ in connection.cancel() })
-            return
-        }
-        guard let contentType = request.headers["content-type"],
-              let boundary = SttBridge.boundary(from: contentType),
-              let audio = SttBridge.audioPart(from: request.body, boundary: boundary) else {
-            connection.send(content: SttBridge.response(["error": "missing audio"], status: 400),
-                            completion: .contentProcessed { _ in connection.cancel() })
-            return
-        }
-        do {
-            let samples = try SttBridge.samples(from: audio)
-            let recognizer = gigaRecognizer(for: .gigaAMv4)
-            Task { @MainActor in
-                do {
-                    let text = try await recognizer.transcribe(samples: samples)
-                    connection.send(content: SttBridge.response(["text": text]),
-                                    completion: .contentProcessed { _ in connection.cancel() })
-                } catch {
-                    connection.send(content: SttBridge.response(["error": error.localizedDescription], status: 500),
-                                    completion: .contentProcessed { _ in connection.cancel() })
-                }
-            }
-        } catch {
-            connection.send(content: SttBridge.response(["error": error.localizedDescription], status: 400),
-                            completion: .contentProcessed { _ in connection.cancel() })
-        }
+        localServer.start(port: LocalServerCompat.bridgePort)
     }
 }

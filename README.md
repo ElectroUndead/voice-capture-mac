@@ -2,11 +2,37 @@
 
 Нативное menu bar-приложение на **Swift + AppKit** для голосового ввода в macOS: зажимаете выбранную комбинацию, говорите, отпускаете — распознанный текст вставляется в активное приложение.
 
-**Актуальная версия: 3.9.1** · [Страница релиза](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.9.1) · [Скачать для Apple Silicon](https://github.com/ElectroUndead/voice-capture-mac/releases/download/v3.9.1/VoiceCapture-3.9.1-macOS-arm64.zip)
+**Актуальная версия: 3.10.1** (сборка из исходников; последний опубликованный релиз — [3.9.1](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.9.1)) · [Скачать 3.9.1 для Apple Silicon](https://github.com/ElectroUndead/voice-capture-mac/releases/download/v3.9.1/VoiceCapture-3.9.1-macOS-arm64.zip)
 
 Это форк [оригинального VoiceCapture](https://github.com/oiv-an/voice-capture-mac) Ивана Олянского. В нём хоткей записи поддерживает обычную клавишу вместе с модификаторами — например, **⌘ + E** — и работает независимо от раскладки клавиатуры.
 
 ## Возможности
+
+- hold-to-talk с глобальным хоткеем;
+- локальные Whisper, NVIDIA Parakeet TDT v3, Fluid Speech Pro, GigaAM v3 и v4 E2E RNNT и облачный Groq;
+- live-текст во время записи в режимах FluidAudio, Fluid Speech Pro и GigaAM;
+- Apple Translation без облачных API;
+- текущий список дел с плавающей шайбой поверх окон;
+- **локальный сервер распознавания** (OpenAI-совместимый API) для любых других приложений на этом Mac.
+
+## Что нового в 3.10.0
+
+- **Локальный сервер распознавания речи** (из апстрима, `oiv-an/voice-capture-mac`). VoiceCapture отдаёт свои модели (GigaAM v3/v4, Parakeet v3, Fluid Speech Pro, Whisper) через OpenAI-совместимый API `http://127.0.0.1:8791/v1`.
+- Включение: меню → «Сервер распознавания» или **Настройки… → «Сервер распознавания для других приложений»**. В форке включён по умолчанию.
+- Только локально: порт слушает 127.0.0.1, из сети недоступен, токен не нужен. Запросы со сторонних сайтов в браузере блокируются.
+- Прежний временный мост `--stt-bridge` остался как алиас: он поднимает тот же сервер на порту 18099, без настроек и меню.
+
+```bash
+curl http://127.0.0.1:8791/v1/audio/transcriptions -F file=@voice.m4a -F model=gigaam-v3
+```
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:8791/v1", api_key="local")
+print(client.audio.transcriptions.create(model="gigaam-v3", file=open("voice.m4a", "rb")).text)
+```
+
+Модели: `GET /v1/models`. Форматы: wav, mp3, m4a, flac, aiff; ogg/opus и webm при установленном `ffmpeg`. `response_format`: json, text, verbose_json. Своя диктовка в приоритете, запросы идут по одному.
 
 - Глобальный hold-to-talk хоткей: запись идёт, пока зажата комбинация.
 - Локальные движки: Whisper, FluidAudio / Parakeet TDT v3, Fluid Speech Pro, GigaAM v3 и GigaAM v4 E2E RNNT; облачный Groq — по желанию.
