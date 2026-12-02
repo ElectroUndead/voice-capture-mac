@@ -86,7 +86,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate,
 
         let version =
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let title = NSTextField(labelWithString: Settings.appName)
+        let title = NSTextField(labelWithString: AppSettings.appName)
         title.font = NSFont.systemFont(ofSize: 19, weight: .semibold)
         title.frame = NSRect(x: 86, y: 908, width: 300, height: 24)
         content.addSubview(title)
