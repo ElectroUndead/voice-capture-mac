@@ -52,6 +52,7 @@ final class GlobalHotkeyMonitor {
     private var tapSource: CFRunLoopSource?
     private var tapRunLoop: CFRunLoop?
     private var tapLive = false
+    private var tapStopRequested = false
     private var generation = 0
     private var disabledEvents: [Date] = []
     private var swallowConfiguration: HotkeyConfiguration
@@ -189,6 +190,7 @@ final class GlobalHotkeyMonitor {
             let runLoop = CFRunLoopGetCurrent()
             self.stateLock.lock()
             self.tapRunLoop = runLoop
+            self.tapStopRequested = false
             self.stateLock.unlock()
             CFRunLoopAddSource(runLoop, source, .commonModes)
             self.stateLock.lock()
@@ -196,6 +198,14 @@ final class GlobalHotkeyMonitor {
             self.stateLock.unlock()
             CGEvent.tapEnable(tap: tap, enable: true)
             ready.signal()
+            // Остановку могли запросить между signal и запуском run loop.
+            self.stateLock.lock()
+            let stop = self.tapStopRequested
+            self.stateLock.unlock()
+            if stop {
+                CFRunLoopRemoveSource(runLoop, source, .commonModes)
+                return
+            }
             CFRunLoopRun()
             CFRunLoopRemoveSource(runLoop, source, .commonModes)
         }
@@ -239,9 +249,9 @@ final class GlobalHotkeyMonitor {
     private func tearDownTap() {
         stateLock.lock()
         tapLive = false
+        tapStopRequested = true
         generation += 1
         let tap = eventTap
-        let source = tapSource
         let runLoop = tapRunLoop
         eventTap = nil
         tapSource = nil
@@ -250,11 +260,9 @@ final class GlobalHotkeyMonitor {
 
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let tap { CFMachPortInvalidate(tap) }
-        if let runLoop, let source {
-            CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes) {
-                CFRunLoopRemoveSource(runLoop, source, .commonModes)
-                CFRunLoopStop(runLoop)
-            }
+        // CFRunLoopStop/WakeUp — единственные вызовы, безопасные из чужого потока.
+        if let runLoop {
+            CFRunLoopStop(runLoop)
             CFRunLoopWakeUp(runLoop)
         }
         tapThread = nil
