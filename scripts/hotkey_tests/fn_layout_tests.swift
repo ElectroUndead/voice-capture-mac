@@ -1,5 +1,6 @@
 // Портированные тесты Fn-переключения (Normal-Switcher, MIT).
 // Подключаются в scripts/hotkey_tests/main.swift.
+import Foundation
 
 // MARK: - FnTap
 

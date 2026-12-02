@@ -49,12 +49,12 @@ final class FnLayoutSwitcher {
         do {
             try fnAction.recover()
         } catch {
-            VCLog.app.error("Fn layout: could not restore Fn action — \(describe(error))")
+            VCLog.app.error("Fn layout: could not restore Fn action — \(fnLayoutErrorMessage(error))")
         }
         do {
             try indicator.recover()
         } catch {
-            VCLog.app.error("Fn layout: could not restore language indicator — \(describe(error))")
+            VCLog.app.error("Fn layout: could not restore language indicator — \(fnLayoutErrorMessage(error))")
         }
     }
 
@@ -78,7 +78,7 @@ final class FnLayoutSwitcher {
             try fnAction.takeOver()
         } catch {
             listener.stop()
-            state = .failed("Fn: \(describe(error))")
+            state = .failed("Fn: \(fnLayoutErrorMessage(error))")
             onStateChange?()
             return false
         }
@@ -98,12 +98,12 @@ final class FnLayoutSwitcher {
         do {
             try fnAction.restore()
         } catch {
-            VCLog.app.error("Fn layout: could not restore Fn action — \(describe(error))")
+            VCLog.app.error("Fn layout: could not restore Fn action — \(fnLayoutErrorMessage(error))")
         }
         do {
             if hidesIndicator || indicator.hasPendingRecovery { try indicator.restore() }
         } catch {
-            VCLog.app.error("Fn layout: could not restore language indicator — \(describe(error))")
+            VCLog.app.error("Fn layout: could not restore language indicator — \(fnLayoutErrorMessage(error))")
         }
         hidesIndicator = false
         if state != .off {
@@ -126,7 +126,7 @@ final class FnLayoutSwitcher {
                     try indicator.restore()
                 } catch {
                     VCLog.app.error(
-                        "Fn layout: could not restore language indicator — \(describe(error))")
+                        "Fn layout: could not restore language indicator — \(fnLayoutErrorMessage(error))")
                 }
             }
             return
@@ -135,7 +135,7 @@ final class FnLayoutSwitcher {
             try indicator.start()
         } catch {
             // Индикатор — необязательная часть: переключение раскладки важнее.
-            VCLog.app.error("Fn layout: could not hide language indicator — \(describe(error))")
+            VCLog.app.error("Fn layout: could not hide language indicator — \(fnLayoutErrorMessage(error))")
         }
     }
 
@@ -156,15 +156,17 @@ final class FnLayoutSwitcher {
         trustTimer?.invalidate()
         trustTimer = nil
     }
+}
 
-    private func describe(_ error: Error) -> String {
-        if let fn = error as? FnControlError { return fn.message }
-        switch error as? IndicatorControlError {
-        case .unavailable: return "система не отдаёт настройку индикатора"
-        case .readFailed: return "не удалось прочитать настройку индикатора"
-        case .writeFailed: return "не удалось изменить настройку индикатора"
-        case .recoveryFailed: return "не удалось вернуть индикатор языка"
-        case nil: return "\(error)"
-        }
+/// Человекочитаемая причина ошибки Fn/индикатора.
+private func fnLayoutErrorMessage(_ error: Error) -> String {
+    if let fn = error as? FnControlError { return fn.message }
+    switch error as? IndicatorControlError {
+    case .unavailable: return "система не отдаёт настройку индикатора"
+    case .readFailed: return "не удалось прочитать настройку индикатора"
+    case .writeFailed: return "не удалось изменить настройку индикатора"
+    case .recoveryFailed: return "не удалось вернуть индикатор языка"
+    case nil: return "\(error)"
     }
 }
+
