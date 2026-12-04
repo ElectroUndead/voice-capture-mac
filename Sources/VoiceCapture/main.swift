@@ -102,10 +102,6 @@ if CommandLine.arguments.contains("--update-now") {
     dispatchMain()
 }
 
-let app = NSApplication.shared
-// Меню-бар приложение без иконки в Dock (как accessory).
-app.setActivationPolicy(.accessory)
-
 // Защита от запуска второго экземпляра через файловый замок (flock).
 // Работает при ЛЮБОМ способе запуска (.app, прямой бинарь, swift run),
 // в отличие от проверки по bundleIdentifier.
@@ -113,9 +109,11 @@ app.setActivationPolicy(.accessory)
 // Замок лежит в Application Support (а не в NSTemporaryDirectory()), потому что у разных
 // способов запуска временная папка может отличаться — два процесса брали разные файлы.
 // У STT-моста свой замок: он живёт рядом с приложением, но второй мост не нужен.
-let lockPath = SingleInstancePolicy.lockPath(for: CommandLine.arguments)
+let arguments = CommandLine.arguments
+let role = SingleInstancePolicy.role(arguments)
+let lockPath = SingleInstancePolicy.lockPath(for: arguments)
 if !InstanceLock.acquire(path: lockPath) {
-    if SingleInstancePolicy.role(CommandLine.arguments) == .gui {
+    if role == .gui {
         // Второй клик по значку: просим уже запущенное приложение показать настройки
         // и выходим. Иначе пользователь жмёт ещё и ещё, а на экране ничего не меняется.
         // Небольшая пауза перед выходом: распределённое уведомление доставляется
@@ -129,8 +127,20 @@ if !InstanceLock.acquire(path: lockPath) {
     }
     exit(0)
 }
-// Замок держим открытым весь жизненный цикл процесса — снимется при выходе.
+// Замок держим открытым весь жизненный цикл процесса — снимается при выходе.
 
+// STT-мост не должен создавать NSApplication: иначе LaunchServices считает, что
+// приложение уже запущено, и `open -a VoiceCapture` только активирует мост вместо
+// запуска GUI с меню и хоткеем. Мост живёт на dispatchMain().
+if role == .bridge {
+    let bridge = AppDelegate()
+    bridge.startBridgeAlias()
+    dispatchMain()
+}
+
+let app = NSApplication.shared
+// Меню-бар приложение без иконки в Dock (как accessory).
+app.setActivationPolicy(.accessory)
 let delegate = AppDelegate()
 app.delegate = delegate
 app.run()

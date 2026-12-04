@@ -11,13 +11,23 @@ enum InstanceRole: Equatable {
 /// показать настройки вместо запуска второй копии.
 enum SingleInstancePolicy {
     static let bridgeArgument = LocalServerCompat.bridgeArgument
+    static let bridgeBundleIdentifier = "com.ivol.voicecapture.bridge"
 
     /// Уведомление для уже запущенного экземпляра: «второй запуск — покажи настройки».
     static let showSettingsNotification = Notification.Name(
         "com.ivol.voicecapture.show-settings")
 
     static func role(_ arguments: [String]) -> InstanceRole {
-        arguments.contains(bridgeArgument) ? .bridge : .gui
+        if arguments.contains(bridgeArgument) {
+            return .bridge
+        }
+        // Мост живёт в отдельном бандле со своим bundle id. По нему его узнаём
+        // даже без аргумента: LaunchServices не считает GUI запущенным, и
+        // `open -a VoiceCapture` нормально открывает меню и хоткей.
+        if Bundle.main.bundleIdentifier == bridgeBundleIdentifier {
+            return .bridge
+        }
+        return .gui
     }
 
     /// Настройки показывает только GUI. У моста нет монитора хоткея, поэтому окно

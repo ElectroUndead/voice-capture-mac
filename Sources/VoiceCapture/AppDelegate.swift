@@ -1470,7 +1470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Совместимость со старым флагом `--stt-bridge`: тот же локальный сервер на прежнем порту 18099,
     /// без меню и хоткея. Нужен только внешним скриптам, которые ещё ходят на 18099.
-    private func startBridgeAlias() {
+    func startBridgeAlias() {
         localServer.onStateChange = { state in
             switch state {
             case .running(let port):
