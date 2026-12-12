@@ -9,6 +9,11 @@ struct HotkeyEventFilter {
 
     static func shouldSwallow(keyCode: Int, flags: CGEventFlags, configuration: HotkeyConfiguration) -> Bool {
         guard keyCode >= 0, keyCode == configuration.keyCode else { return false }
+        // Fn + клавиша комбинации — попытка начать запись (Fn+E): событие клавиши
+        // приходит раньше, чем Cmd успеет осесть во флагах, и без глотания здесь
+        // буква утечёт в текст активному приложению. Обычный набор буквы без Fn
+        // не затрагивается: Fn во флагах нет.
+        if flags.contains(.maskSecondaryFn) { return true }
         let commandOK = !configuration.requiresCommand || flags.contains(.maskCommand)
         let controlOK = !configuration.requiresControl || flags.contains(.maskControl)
         let optionOK = !configuration.requiresOption || flags.contains(.maskAlternate)

@@ -1,11 +1,12 @@
 # История релизов
 
-Актуальная версия — **[3.9.1](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.9.1)**.
+Актуальная версия — **[3.10.9](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.10.9)**.
 
 Здесь хранятся заметки к версиям приложения. Новые релизы добавляются сверху; содержимое старых заметок не переписывается.
 
 | Версия | Заметки |
 | --- | --- |
+| 3.10.9 | [Релиз на GitHub](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.10.9) |
 | 3.9.1 | [Релиз на GitHub](https://github.com/ElectroUndead/voice-capture-mac/releases/tag/v3.9.1) |
 | 3.9.0 | [Что нового](RELEASE_NOTES_3.9.0.md) |
 | 3.8.0 | [Что нового](RELEASE_NOTES_3.8.0.md) |

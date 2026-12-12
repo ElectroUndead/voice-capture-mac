@@ -82,11 +82,11 @@ cat > "$AGENT_DIR/$GUI_LABEL.plist" <<GUI_PLIST
     </array>
     <key>RunAtLoad</key>
     <true/>
-    <!-- Перезапуск только при падении; нормальный выход из меню не дёргаем. -->
+    <!-- Перезапуск всегда, в т.ч. после нормального выхода: GUI несёт Fn-переключение. -->
     <key>KeepAlive</key>
     <dict>
         <key>SuccessfulExit</key>
-        <false/>
+        <true/>
     </dict>
     <key>ProcessType</key>
     <string>Interactive</string>

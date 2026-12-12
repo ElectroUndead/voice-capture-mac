@@ -235,9 +235,13 @@ final class GlobalHotkeyMonitor {
 
         if type == .keyDown || type == .keyUp {
             let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
+            // Флаги события могут отставать от физически зажатых клавиш (rollover
+            // при быстром аккорде): дополняем их свежим снимком состояния
+            // модификаторов, иначе клавиша комбинации успеет уйти в текст.
+            let effectiveFlags = event.flags.union(CGEventSource.flagsState(.combinedSessionState))
             if HotkeyEventFilter.shouldSwallow(
                 keyCode: keyCode,
-                flags: event.flags,
+                flags: effectiveFlags,
                 configuration: state.configuration)
             {
                 return nil

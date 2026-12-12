@@ -35,8 +35,11 @@ elif [[ "$(health 18099)" != "200" ]]; then
   launchctl kickstart -k "gui/$UID_NUM/$BRIDGE_LABEL" >> "$LOG" 2>&1 || true
 fi
 
-# GUI может быть намеренно закрыт из меню: если процесса нет, не трогаем его.
-if pgrep -f "$GUI_BIN" >/dev/null 2>&1 && [[ "$(health 8791)" != "200" ]]; then
+# GUI несёт Fn-переключение: если процесс пропал, поднимаем его сами.
+if ! pgrep -f "$GUI_BIN" >/dev/null 2>&1; then
+  log "gui process missing — kickstart"
+  launchctl kickstart -k "gui/$UID_NUM/$GUI_LABEL" >> "$LOG" 2>&1 || true
+elif [[ "$(health 8791)" != "200" ]]; then
   log "gui health not 200 — kickstart"
   launchctl kickstart -k "gui/$UID_NUM/$GUI_LABEL" >> "$LOG" 2>&1 || true
 fi
